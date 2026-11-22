@@ -2502,353 +2502,6 @@
             color: #5eead4;
         }
 
-        /* ============================================================
-           PENDING RECORDS: MOBILE STACKING CARD VIEW
-           ============================================================ */
-        .pending-view-toggle-btn {
-            display: none;
-            align-items: center;
-            gap: 5px;
-            padding: 5px 11px;
-            border-radius: 8px;
-            border: 1px solid #0f766e;
-            background: #f0fdfa;
-            color: #0f766e;
-            font-size: 0.74rem;
-            font-weight: 800;
-            cursor: pointer;
-        }
-
-        body.dark-mode .pending-view-toggle-btn {
-            background: #132c28;
-            border-color: #2dd4bf;
-            color: #5eead4;
-        }
-
-        @media (max-width: 768px) {
-            .pending-view-toggle-btn {
-                display: inline-flex;
-            }
-
-            #pendingFullPageScreen:not(.force-horizontal-table) .table-scroll-controls {
-                display: none !important;
-            }
-
-            #pendingFullPageScreen:not(.force-horizontal-table) .fullpage-table-scroll {
-                overflow-x: hidden !important;
-                overflow-y: auto;
-                border: none;
-                background: transparent;
-                max-height: none;
-                min-height: 220px;
-                padding: 2px 0 12px;
-            }
-
-            #pendingFullPageScreen:not(.force-horizontal-table) .fullpage-table-scroll .data-table {
-                width: 100% !important;
-                min-width: 0 !important;
-                display: block;
-                white-space: normal;
-            }
-
-            #pendingFullPageScreen:not(.force-horizontal-table) .data-table thead {
-                display: none;
-            }
-
-            #pendingFullPageScreen:not(.force-horizontal-table) .data-table tbody {
-                display: flex;
-                flex-direction: column;
-                gap: 12px;
-                width: 100%;
-            }
-
-            #pendingFullPageScreen:not(.force-horizontal-table) .data-table tbody tr {
-                display: block;
-                width: 100%;
-                background: #ffffff;
-                border: 1px solid #d7e4df;
-                border-left: 4px solid #0f766e;
-                border-radius: 14px;
-                padding: 12px 14px;
-                box-shadow: 0 4px 14px rgba(15, 38, 34, 0.06);
-                content-visibility: visible;
-                contain-intrinsic-size: auto;
-            }
-
-            body.dark-mode #pendingFullPageScreen:not(.force-horizontal-table) .data-table tbody tr {
-                background: #132220;
-                border-color: #233b37;
-                border-left-color: #14b8a6;
-                box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
-            }
-
-            #pendingFullPageScreen:not(.force-horizontal-table) .data-table tbody td {
-                display: flex;
-                align-items: flex-start;
-                justify-content: space-between;
-                gap: 12px;
-                padding: 7px 0;
-                border-bottom: 1px dashed #e6efeb;
-                text-align: right;
-                white-space: normal;
-                word-break: break-word;
-                font-size: 0.8rem;
-            }
-
-            body.dark-mode #pendingFullPageScreen:not(.force-horizontal-table) .data-table tbody td {
-                border-bottom-color: #213733;
-            }
-
-            #pendingFullPageScreen:not(.force-horizontal-table) .data-table tbody td:last-child {
-                border-bottom: none;
-                padding-bottom: 2px;
-            }
-
-            #pendingFullPageScreen:not(.force-horizontal-table) .data-table tbody td::before {
-                content: attr(data-label);
-                font-weight: 800;
-                font-size: 0.7rem;
-                text-transform: uppercase;
-                letter-spacing: 0.35px;
-                color: #526863;
-                text-align: left;
-                flex: 0 0 42%;
-                max-width: 42%;
-                padding-right: 6px;
-            }
-
-            body.dark-mode #pendingFullPageScreen:not(.force-horizontal-table) .data-table tbody td::before {
-                color: #94a3b8;
-            }
-
-            #pendingFullPageScreen:not(.force-horizontal-table) .data-table tbody td.stacked-card-primary-cell {
-                padding-top: 2px;
-                padding-bottom: 10px;
-                margin-bottom: 4px;
-                border-bottom: 1.5px solid #d8e7e2;
-                font-weight: 800;
-                font-size: 0.88rem;
-                color: #0f766e;
-            }
-
-            body.dark-mode #pendingFullPageScreen:not(.force-horizontal-table) .data-table tbody td.stacked-card-primary-cell {
-                border-bottom-color: #27443f;
-                color: #5eead4;
-            }
-
-            #pendingFullPageScreen:not(.force-horizontal-table) .data-table tbody td.sla-forecast-cell {
-                align-items: center;
-                padding-top: 10px;
-                margin-top: 4px;
-                background: #f4faf8;
-                border-radius: 10px;
-                padding-left: 10px;
-                padding-right: 10px;
-                border-bottom: none;
-            }
-
-            body.dark-mode #pendingFullPageScreen:not(.force-horizontal-table) .data-table tbody td.sla-forecast-cell {
-                background: #0e1d1b;
-            }
-
-            #pendingFullPageScreen:not(.force-horizontal-table) .data-table tbody td.sla-forecast-cell .sla-forecast-content {
-                align-items: flex-end;
-                text-align: right;
-            }
-
-            #pendingFullPageScreen:not(.force-horizontal-table) .data-table tbody td.status-msg {
-                display: block;
-                text-align: center;
-                padding: 20px 10px;
-                border-bottom: none;
-            }
-
-            #pendingFullPageScreen:not(.force-horizontal-table) .data-table tbody td.status-msg::before {
-                display: none;
-                content: none;
-            }
-        }
-
-        /* ============================================================
-           LOCATION CONFIRMATION & LIVE DEVICE LOGIN MAPS MODALS
-           ============================================================ */
-        .credit-live-maps-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin: 12px 0 16px;
-            padding: 13px 16px;
-            border-radius: 14px;
-            background: linear-gradient(135deg, #f0fdfa 0%, #ecfdf5 60%, #fffbeb 100%);
-            border: 1px solid #99f6e4;
-            box-shadow: 0 6px 18px rgba(15, 118, 110, 0.08);
-        }
-
-        body.dark-mode .credit-live-maps-bar {
-            background: linear-gradient(135deg, #102421 0%, #0f2922 60%, #1e231a 100%);
-            border-color: #1f4b44;
-        }
-
-        .credit-live-maps-title {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .credit-live-maps-title h3 {
-            margin: 0;
-            font-size: 0.94rem;
-            font-weight: 800;
-            color: #132522;
-        }
-
-        body.dark-mode .credit-live-maps-title h3 {
-            color: #e2e8f0;
-        }
-
-        .credit-live-maps-title p {
-            margin: 2px 0 0;
-            font-size: 0.75rem;
-            color: #475569;
-        }
-
-        body.dark-mode .credit-live-maps-title p {
-            color: #94a3b8;
-        }
-
-        .credit-live-maps-options {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .credit-map-mode-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 8px 14px;
-            border-radius: 10px;
-            border: 1px solid #cbd5e1;
-            background: #ffffff;
-            color: #132522;
-            font-size: 0.79rem;
-            font-weight: 800;
-            cursor: pointer;
-            transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
-        }
-
-        .credit-map-mode-btn:hover {
-            transform: translateY(-1px);
-            border-color: #0f766e;
-            box-shadow: 0 4px 12px rgba(15, 118, 110, 0.14);
-        }
-
-        .credit-map-mode-btn.mode-live {
-            background: linear-gradient(135deg, #059669, #0f766e);
-            border-color: transparent;
-            color: #ffffff;
-        }
-
-        body.dark-mode .credit-map-mode-btn:not(.mode-live) {
-            background: #172b28;
-            border-color: #2b4742;
-            color: #e2e8f0;
-        }
-
-        .geo-portal-modal-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(9, 20, 18, 0.72);
-            backdrop-filter: blur(6px);
-            z-index: 160000;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
-            overflow-y: auto;
-        }
-
-        .geo-portal-modal-card {
-            width: 100%;
-            max-width: 640px;
-            background: #ffffff;
-            border-radius: 18px;
-            border: 1px solid #d9e2de;
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.34);
-            overflow: hidden;
-            animation: modalPopIn 0.22s ease;
-        }
-
-        .geo-portal-modal-card.wide-maps-card {
-            max-width: 1120px;
-            max-height: 92vh;
-            display: flex;
-            flex-direction: column;
-        }
-
-        body.dark-mode .geo-portal-modal-card {
-            background: #111f1d;
-            border-color: #243c38;
-            color: #e2e8f0;
-        }
-
-        .geo-portal-modal-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 15px 18px;
-            background: linear-gradient(135deg, #0f766e, #065f46);
-            color: #ffffff;
-        }
-
-        .geo-portal-modal-header h3 {
-            margin: 0;
-            font-size: 1rem;
-            font-weight: 800;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .geo-portal-modal-header p {
-            margin: 2px 0 0;
-            font-size: 0.75rem;
-            opacity: 0.88;
-        }
-
-        .geo-portal-modal-close {
-            width: 34px;
-            height: 34px;
-            border-radius: 10px;
-            border: 1px solid rgba(255, 255, 255, 0.26);
-            background: rgba(255, 255, 255, 0.14);
-            color: #ffffff;
-            cursor: pointer;
-            font-size: 1rem;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-        }
-
-        .geo-portal-modal-close:hover {
-            background: rgba(255, 255, 255, 0.25);
-        }
-
-        .geo-portal-modal-body {
-            padding: 18px;
-            overflow-y: auto;
-        }
-
-        @keyframes modalPopIn {
-            from { opacity: 0; transform: translateY(10px) scale(0.98); }
-            to { opacity: 1; transform: translateY(0) scale(1); }
-        }
-
         /* PROFESSIONAL ANIMATED EXECUTIVE VISUALIZATIONS */
         .exec-vis-section {
             margin: 0 0 16px;
@@ -5706,10 +5359,6 @@
                     <i class="fa-solid fa-star"></i>
                     <span class="action-btn-label">Rating</span>
                 </button>
-                <button class="topbar-action-btn" onclick="openLocationConfirmModal(true)" id="topbarLocationBtn" title="Website Open Location & Live Map">
-                    <i class="fa-solid fa-location-dot" style="color: #059669;"></i>
-                    <span class="action-btn-label">Location</span>
-                </button>
                 <button class="topbar-action-btn" onclick="toggleDarkMode()" id="darkModeBtn" title="Toggle Light/Dark Theme">
                     <i class="fa-solid fa-moon"></i>
                 </button>
@@ -6625,9 +6274,6 @@
             <div class="table-header">
                 <h3><i class="fa-solid fa-folder-open" style="color: #0f766e; margin-right: 8px;"></i>Pending Loan Queue</h3>
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                    <button type="button" class="pending-view-toggle-btn" id="pendingViewModeToggleBtn" onclick="togglePendingMobileViewMode()" title="Switch between Stacked Cards and Table view">
-                        <i class="fa-solid fa-layer-group"></i> <span>Stacked Cards</span>
-                    </button>
                     <div class="table-scroll-controls" aria-label="Table scroll navigation">
                         <button type="button" class="table-scroll-btn" onclick="scrollPendingTableEdge('top')" title="Scroll Up / Top"><i class="fa-solid fa-arrow-up"></i> Top</button>
                         <button type="button" class="table-scroll-btn" onclick="scrollPendingTableEdge('bottom')" title="Scroll Down / Bottom"><i class="fa-solid fa-arrow-down"></i> Bottom</button>
@@ -6771,9 +6417,6 @@
                 <p>Live sync from Google Sheet ("All data")</p>
             </div>
             <div class="btn-group">
-                <button class="btn" id="creditLiveMapsHeaderBtn" onclick="openLiveDeviceMapsModal('live')" style="background: linear-gradient(135deg, #059669, #0f766e); color: #ffffff;">
-                    <i class="fa-solid fa-map-location-dot"></i> Live Device Login Maps
-                </button>
                 <button class="btn btn-refresh" id="creditRefreshBtn" onclick="refreshCreditDashboard()">
                     <i class="fa-solid fa-arrows-rotate" id="creditRefreshIcon"></i> Refresh Data
                 </button>
@@ -6782,29 +6425,6 @@
                 </button>
             </div>
         </header>
-
-        <div class="credit-live-maps-bar" id="creditLiveMapsLauncherBar">
-            <div class="credit-live-maps-title">
-                <div style="width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, #0f766e, #059669); color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 1.05rem; flex-shrink: 0;">
-                    <i class="fa-solid fa-map-location-dot"></i>
-                </div>
-                <div>
-                    <h3>Live Device Login Maps</h3>
-                    <p>Monitor website-open sessions backed by Firebase Firestore across Nearby, Live Login &amp; Today Login views</p>
-                </div>
-            </div>
-            <div class="credit-live-maps-options">
-                <button type="button" class="credit-map-mode-btn" onclick="openLiveDeviceMapsModal('nearby')">
-                    <i class="fa-solid fa-location-crosshairs" style="color: #0f766e;"></i> Nearby
-                </button>
-                <button type="button" class="credit-map-mode-btn mode-live" onclick="openLiveDeviceMapsModal('live')">
-                    <i class="fa-solid fa-tower-broadcast"></i> Live Login
-                </button>
-                <button type="button" class="credit-map-mode-btn" onclick="openLiveDeviceMapsModal('today')">
-                    <i class="fa-solid fa-calendar-day" style="color: #d97706;"></i> Today Login
-                </button>
-            </div>
-        </div>
 
         <div class="live-running-ticker-wrap">
             <div class="ticker-badge-credit">
@@ -7737,9 +7357,6 @@
         err.style.display = 'none';
         document.getElementById('mainLoginOverlay').style.display = 'none';
         if (typeof pauseLogin3dScene === 'function') pauseLogin3dScene();
-        if (window.PortalLiveMapsBridge && typeof window.PortalLiveMapsBridge.updateBranchScope === 'function') {
-            window.PortalLiveMapsBridge.updateBranchScope(loggedInUser);
-        }
 
         // Start fetching Google Sheets immediately in parallel with the post-login 3D transition
         const perms = getAdminFeaturePermissions();
@@ -10385,7 +10002,7 @@
         const dateIdx = findColIndex(headers, ['appraisal date', 'cb check date', 'date', 'created date', 'application date']);
         const visibleCols = getVisiblePendingColumnIndices(headers);
 
-        head.innerHTML = `<tr>${visibleCols.map(idx => `<th>${escapeHtml(headers[idx] || '')}</th>`).join('')}<th class="sla-forecast-th" style="min-width: 175px;"><i class="fa-solid fa-clock-rotate-left" style="color: #0f766e; margin-right: 5px;"></i>SLA Forecast</th></tr>`;
+        head.innerHTML = `<tr>${visibleCols.map(idx => `<th>${headers[idx]}</th>`).join('')}<th class="sla-forecast-th" style="min-width: 175px;"><i class="fa-solid fa-clock-rotate-left" style="color: #0f766e; margin-right: 5px;"></i>SLA Forecast</th></tr>`;
 
         if (rows.length === 0) {
             body.innerHTML = `<tr><td colspan="${(visibleCols.length || 1) + 1}" class="status-msg">No matching records found for the applied filters.</td></tr>`;
@@ -10398,20 +10015,15 @@
             const rawDate = (dateIdx !== -1 && r[dateIdx]) ? r[dateIdx] : null;
             const forecast = calculateSlaForecast(rawDate, branch, product);
 
-            const rowCells = visibleCols.map((idx, pos) => {
-                const colLabel = escapeHtmlAttr(headers[idx] || `Field ${pos + 1}`);
-                const cellVal = escapeHtml(r[idx] || '-');
-                const cls = pos === 0 ? ' class="stacked-card-primary-cell"' : '';
-                return `<td${cls} data-label="${colLabel}">${cellVal}</td>`;
-            }).join('');
+            const rowCells = visibleCols.map(idx => `<td>${r[idx] || '-'}</td>`).join('');
             const slaCell = `
-                <td class="sla-forecast-cell" data-label="SLA Forecast">
+                <td class="sla-forecast-cell">
                     <div class="sla-forecast-content">
                         <span class="sla-expected-date">
-                            <i class="fa-regular fa-calendar-check" style="color: #0f766e; margin-right: 4px; font-size: 0.74rem;"></i>${escapeHtml(forecast.formattedExpectedDate)}
+                            <i class="fa-regular fa-calendar-check" style="color: #0f766e; margin-right: 4px; font-size: 0.74rem;"></i>${forecast.formattedExpectedDate}
                         </span>
-                        <span class="sla-badge ${escapeHtmlAttr(forecast.badgeClass)}" title="${escapeHtmlAttr(`Turnaround: ${forecast.turnaroundDays} business days based on historical processing for ${branch} & ${product}`)}">
-                            <i class="${escapeHtmlAttr(forecast.icon)}"></i> ${escapeHtml(forecast.statusLabel)}
+                        <span class="sla-badge ${forecast.badgeClass}" title="Turnaround: ${forecast.turnaroundDays} business days based on historical processing for ${branch} & ${product}">
+                            <i class="${forecast.icon}"></i> ${forecast.statusLabel}
                         </span>
                     </div>
                 </td>
@@ -12326,171 +11938,8 @@
             if (caFull && caFull.style.display === 'block') {
                 closeCurrentAffairsPage();
             }
-            const locModal = document.getElementById('locationConfirmModal');
-            if (locModal && locModal.style.display === 'flex') {
-                closeLocationConfirmModal();
-            }
-            const liveMapsModal = document.getElementById('liveDeviceMapsModal');
-            if (liveMapsModal && liveMapsModal.style.display === 'flex') {
-                closeLiveDeviceMapsModal();
-            }
         }
     });
-
-    /* ============================================================
-       MOBILE STACKING CARD VIEW TOGGLE (PENDING RECORDS)
-       ============================================================ */
-    function togglePendingMobileViewMode() {
-        const screen = document.getElementById('pendingFullPageScreen');
-        const btn = document.getElementById('pendingViewModeToggleBtn');
-        if (!screen) return;
-        const isHorizontal = screen.classList.toggle('force-horizontal-table');
-        if (btn) {
-            btn.innerHTML = isHorizontal
-                ? '<i class="fa-solid fa-table"></i> <span>Table View</span>'
-                : '<i class="fa-solid fa-layer-group"></i> <span>Stacked Cards</span>';
-        }
-    }
-
-    /* ============================================================
-       WEBSITE-OPEN LOCATION CONFIRMATION & LIVE DEVICE LOGIN MAPS
-       ============================================================ */
-    let hasPromptedLocationOnOpen = false;
-
-    function openLocationConfirmModal(forceShow) {
-        const modal = document.getElementById('locationConfirmModal');
-        const promptStep = document.getElementById('locationConfirmPromptStep');
-        const resultStep = document.getElementById('locationConfirmResultStep');
-        const errBox = document.getElementById('locationConfirmError');
-        if (!modal) return;
-
-        if (errBox) {
-            errBox.style.display = 'none';
-            errBox.textContent = '';
-        }
-
-        const existingSession =
-            window.PortalLiveMapsBridge && typeof window.PortalLiveMapsBridge.getCurrentSession === 'function'
-                ? window.PortalLiveMapsBridge.getCurrentSession()
-                : null;
-
-        modal.style.display = 'flex';
-
-        if (existingSession && forceShow) {
-            if (promptStep) promptStep.style.display = 'none';
-            if (resultStep) resultStep.style.display = 'block';
-            window.PortalLiveMapsBridge.mountLocationOpenMap('locationConfirmMapRoot', existingSession, {
-                onOpenFullMaps: () => {
-                    closeLocationConfirmModal();
-                    openLiveDeviceMapsModal('live');
-                },
-                onContinue: () => closeLocationConfirmModal(),
-            });
-            return;
-        }
-
-        if (promptStep) promptStep.style.display = 'block';
-        if (resultStep) resultStep.style.display = 'none';
-    }
-
-    function closeLocationConfirmModal() {
-        const modal = document.getElementById('locationConfirmModal');
-        if (modal) modal.style.display = 'none';
-        if (window.PortalLiveMapsBridge && typeof window.PortalLiveMapsBridge.unmountLocationOpenMap === 'function') {
-            window.PortalLiveMapsBridge.unmountLocationOpenMap();
-        }
-    }
-
-    async function confirmWebsiteLocationOk() {
-        const okBtn = document.getElementById('locationConfirmOkBtn');
-        const errBox = document.getElementById('locationConfirmError');
-        const promptStep = document.getElementById('locationConfirmPromptStep');
-        const resultStep = document.getElementById('locationConfirmResultStep');
-
-        if (!window.PortalLiveMapsBridge) {
-            if (errBox) {
-                errBox.textContent = 'Maps & Database module is still loading. Please wait a second and click OK again.';
-                errBox.style.display = 'block';
-            }
-            return;
-        }
-
-        if (errBox) {
-            errBox.style.display = 'none';
-            errBox.textContent = '';
-        }
-        if (okBtn) {
-            okBtn.disabled = true;
-            okBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Detecting Location...';
-        }
-
-        try {
-            const branchScope = loggedInUser || 'Website Entry';
-            const session = await window.PortalLiveMapsBridge.captureLocation(branchScope);
-
-            if (promptStep) promptStep.style.display = 'none';
-            if (resultStep) resultStep.style.display = 'block';
-
-            window.PortalLiveMapsBridge.mountLocationOpenMap('locationConfirmMapRoot', session, {
-                onOpenFullMaps: () => {
-                    closeLocationConfirmModal();
-                    openLiveDeviceMapsModal('live');
-                },
-                onContinue: () => closeLocationConfirmModal(),
-            });
-        } catch (err) {
-            if (errBox) {
-                errBox.textContent = (err && err.message) ? err.message : 'Unable to access your device location.';
-                errBox.style.display = 'block';
-            }
-        } finally {
-            if (okBtn) {
-                okBtn.disabled = false;
-                okBtn.innerHTML = '<i class="fa-solid fa-check"></i> OK, Allow &amp; Show Map';
-            }
-        }
-    }
-
-    function openLiveDeviceMapsModal(initialMode) {
-        const modal = document.getElementById('liveDeviceMapsModal');
-        if (!modal) return;
-        modal.style.display = 'flex';
-        const mode = (initialMode === 'nearby' || initialMode === 'today') ? initialMode : 'live';
-
-        const mountNow = () => {
-            if (window.PortalLiveMapsBridge && typeof window.PortalLiveMapsBridge.mountCreditLiveMaps === 'function') {
-                window.PortalLiveMapsBridge.mountCreditLiveMaps('liveDeviceMapsReactRoot', mode);
-            }
-        };
-
-        if (window.PortalLiveMapsBridge) {
-            mountNow();
-        } else {
-            window.addEventListener('portal-live-maps-bridge-ready', mountNow, { once: true });
-        }
-    }
-
-    function closeLiveDeviceMapsModal() {
-        const modal = document.getElementById('liveDeviceMapsModal');
-        if (modal) modal.style.display = 'none';
-        if (window.PortalLiveMapsBridge && typeof window.PortalLiveMapsBridge.unmountCreditLiveMaps === 'function') {
-            window.PortalLiveMapsBridge.unmountCreditLiveMaps();
-        }
-    }
-
-    function scheduleWebsiteOpenLocationPrompt() {
-        if (hasPromptedLocationOnOpen) return;
-        hasPromptedLocationOnOpen = true;
-        setTimeout(() => {
-            openLocationConfirmModal(false);
-        }, 450);
-    }
-
-    if (document.readyState === 'complete' || document.readyState === 'interactive') {
-        scheduleWebsiteOpenLocationPrompt();
-    } else {
-        window.addEventListener('DOMContentLoaded', scheduleWebsiteOpenLocationPrompt, { once: true });
-    }
 
     /* THEME & SESSION CONTROLLERS */
     function toggleDarkMode() {
@@ -12511,9 +11960,6 @@
     }
 
     function logoutApp() {
-        if (window.PortalLiveMapsBridge && typeof window.PortalLiveMapsBridge.endActiveSession === 'function') {
-            window.PortalLiveMapsBridge.endActiveSession();
-        }
         loggedInUser = null;
         sessionStorage.removeItem('admin_credit_unlocked_ganjam');
         sessionStorage.removeItem('admin_maintenance_bypass');
@@ -12521,7 +11967,6 @@
         closePendingFullPage();
         closeRejectionFullPage();
         closeCurrentAffairsPage();
-        closeLiveDeviceMapsModal();
         closeCreditScreen();
         document.getElementById('mainDashboardContainer').style.display = 'none';
         document.getElementById('mainLoginOverlay').style.display = 'flex';
@@ -12548,67 +11993,5 @@
     }
 
 </script>
-
-<!-- Website-Open Location Confirmation Dialog & Live Map Preview -->
-<div class="geo-portal-modal-overlay" id="locationConfirmModal" role="dialog" aria-modal="true" aria-labelledby="locationConfirmTitle">
-    <div class="geo-portal-modal-card">
-        <div class="geo-portal-modal-header">
-            <div>
-                <h3 id="locationConfirmTitle"><i class="fa-solid fa-location-dot"></i> Location Confirmation</h3>
-                <p>Website open verification &amp; live location map</p>
-            </div>
-            <button type="button" class="geo-portal-modal-close" onclick="closeLocationConfirmModal()" aria-label="Close location confirmation">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-        </div>
-        <div class="geo-portal-modal-body">
-            <div id="locationConfirmPromptStep">
-                <div style="display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px;">
-                    <div style="width: 46px; height: 46px; border-radius: 13px; background: #e6f4f1; color: #0f766e; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0;">
-                        <i class="fa-solid fa-map-pin"></i>
-                    </div>
-                    <div>
-                        <h4 style="margin: 0 0 5px; font-size: 0.96rem; font-weight: 800;">Allow Location to Open Live Session Map?</h4>
-                        <p style="margin: 0; font-size: 0.82rem; line-height: 1.5; color: #475569;">
-                            Click <strong>OK</strong> to confirm your device location. We will display your website-open session data (timestamp, device type, browser, coordinates) on an interactive Google Map and store it in the Firebase backend database for Live Device Login tracking.
-                        </p>
-                    </div>
-                </div>
-                <div id="locationConfirmError" style="display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: 0.78rem; font-weight: 600;"></div>
-                <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
-                    <button type="button" onclick="closeLocationConfirmModal()" style="padding: 9px 16px; border-radius: 10px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-weight: 700; font-size: 0.82rem; cursor: pointer;">
-                        Cancel
-                    </button>
-                    <button type="button" id="locationConfirmOkBtn" onclick="confirmWebsiteLocationOk()" style="display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: 10px; border: none; background: linear-gradient(135deg, #0f766e, #059669); color: #ffffff; font-weight: 800; font-size: 0.84rem; cursor: pointer;">
-                        <i class="fa-solid fa-check"></i> OK, Allow &amp; Show Map
-                    </button>
-                </div>
-            </div>
-            <div id="locationConfirmResultStep" style="display: none;">
-                <div id="locationConfirmMapRoot"></div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Credit Dashboard: Live Device Login Maps Modal (Nearby | Live Login | Today Login) -->
-<div class="geo-portal-modal-overlay" id="liveDeviceMapsModal" role="dialog" aria-modal="true" aria-labelledby="liveDeviceMapsTitle">
-    <div class="geo-portal-modal-card wide-maps-card">
-        <div class="geo-portal-modal-header">
-            <div>
-                <h3 id="liveDeviceMapsTitle"><i class="fa-solid fa-map-location-dot"></i> Live Device Login Maps</h3>
-                <p>Switch between Nearby, Live Login, and Today Login — synced with Firebase Firestore</p>
-            </div>
-            <button type="button" class="geo-portal-modal-close" onclick="closeLiveDeviceMapsModal()" aria-label="Close live device login maps">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-        </div>
-        <div class="geo-portal-modal-body">
-            <div id="liveDeviceMapsReactRoot"></div>
-        </div>
-    </div>
-</div>
-
-<script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

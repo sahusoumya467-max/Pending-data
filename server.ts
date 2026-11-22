@@ -332,16 +332,6 @@ async function startServer() {
     }
   });
 
-  app.get('/api/maps-client-config', (_req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    res.json({
-      apiKey:
-        process.env.VITE_GOOGLE_MAPS_API_KEY ||
-        process.env.GOOGLE_MAPS_API_KEY ||
-        ''
-    });
-  });
-
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
