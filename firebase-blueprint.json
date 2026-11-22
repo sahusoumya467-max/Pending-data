@@ -1,0 +1,169 @@
+{
+  "entities": {
+    "DeviceLoginSession": {
+      "title": "DeviceLoginSession",
+      "description": "Tracks authenticated website-open and device login sessions with GPS location, device metadata, and active heartbeat timestamps for Nearby, Live Login, and Today Login maps.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who opened the session"
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address of the authenticated user"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User or officer display name"
+        },
+        "branchScope": {
+          "type": "string",
+          "description": "Active branch or portal context"
+        },
+        "latitude": {
+          "type": "number",
+          "description": "GPS latitude in decimal degrees (-90 to 90)"
+        },
+        "longitude": {
+          "type": "number",
+          "description": "GPS longitude in decimal degrees (-180 to 180)"
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "GPS accuracy radius in meters"
+        },
+        "deviceType": {
+          "type": "string",
+          "enum": ["mobile", "tablet", "desktop"],
+          "description": "Form factor of the logging-in device"
+        },
+        "browser": {
+          "type": "string",
+          "description": "Detected browser name"
+        },
+        "platform": {
+          "type": "string",
+          "description": "Detected OS/platform label"
+        },
+        "loginDateKey": {
+          "type": "string",
+          "description": "Local YYYY-MM-DD date string for Today Login filtering"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "ended"],
+          "description": "Current live status of the session"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the website session was opened"
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the most recent active heartbeat"
+        }
+      },
+      "required": [
+        "uid",
+        "userEmail",
+        "displayName",
+        "branchScope",
+        "latitude",
+        "longitude",
+        "accuracy",
+        "deviceType",
+        "browser",
+        "platform",
+        "loginDateKey",
+        "status",
+        "createdAt",
+        "lastSeenAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account profile with strict role protection",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["viewer", "admin"],
+          "description": "Role assigned to user (viewer for self-registration)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Server-managed administrator role lookup document",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Admin email address"
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when admin role was granted"
+        }
+      },
+      "required": ["email"]
+    }
+  },
+  "firestore": {
+    "/device_logins/{sessionId}": {
+      "schema": {
+        "$ref": "#/entities/DeviceLoginSession"
+      },
+      "description": "Live device login and website-open location sessions"
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Authenticated user profiles"
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AdminMarker"
+      },
+      "description": "Server-managed administrator role markers"
+    }
+  }
+}

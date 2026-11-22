@@ -1,0 +1,208 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isSignedIn() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'sahusoumya467@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidDeviceLogin(data) {
+      return data.keys().hasAll([
+          'uid',
+          'userEmail',
+          'displayName',
+          'branchScope',
+          'latitude',
+          'longitude',
+          'accuracy',
+          'deviceType',
+          'browser',
+          'platform',
+          'loginDateKey',
+          'status',
+          'createdAt',
+          'lastSeenAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'userEmail',
+          'displayName',
+          'branchScope',
+          'latitude',
+          'longitude',
+          'accuracy',
+          'deviceType',
+          'browser',
+          'platform',
+          'loginDateKey',
+          'status',
+          'createdAt',
+          'lastSeenAt'
+        ]) &&
+        isValidString(data.uid, 1, 128) &&
+        isValidString(data.userEmail, 3, 254) &&
+        isValidString(data.displayName, 1, 120) &&
+        isValidString(data.branchScope, 1, 120) &&
+        data.latitude is number &&
+        data.latitude >= -90 &&
+        data.latitude <= 90 &&
+        data.longitude is number &&
+        data.longitude >= -180 &&
+        data.longitude <= 180 &&
+        data.accuracy is number &&
+        data.accuracy >= 0 &&
+        data.accuracy <= 500000 &&
+        data.deviceType in ['mobile', 'tablet', 'desktop'] &&
+        isValidString(data.browser, 1, 64) &&
+        isValidString(data.platform, 1, 64) &&
+        data.loginDateKey is string &&
+        data.loginDateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.status in ['active', 'ended'] &&
+        data.createdAt is timestamp &&
+        data.lastSeenAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'role',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'role',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidString(data.uid, 1, 128) &&
+        isValidString(data.email, 3, 254) &&
+        isValidString(data.displayName, 1, 120) &&
+        data.role in ['viewer', 'admin'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collections
+    // ===============================================================
+
+    match /device_logins/{sessionId} {
+      allow get: if isSignedIn() &&
+        isValidId(sessionId) &&
+        (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+        (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(sessionId) &&
+        isValidDeviceLogin(request.resource.data) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.userEmail == request.auth.token.email &&
+        request.resource.data.status == 'active' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.lastSeenAt == request.time;
+
+      allow update: if isSignedIn() &&
+        isValidId(sessionId) &&
+        (resource.data.uid == request.auth.uid || isAdmin()) &&
+        isValidDeviceLogin(request.resource.data) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.userEmail == resource.data.userEmail &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.loginDateKey == resource.data.loginDateKey &&
+        request.resource.data.lastSeenAt == request.time &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'lastSeenAt',
+          'latitude',
+          'longitude',
+          'accuracy',
+          'status',
+          'branchScope'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(sessionId);
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(request.resource.data) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.email == request.auth.token.email &&
+        request.resource.data.role == 'viewer' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        (isOwner(userId) || isAdmin()) &&
+        isValidUserProfile(request.resource.data) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.email == resource.data.email &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        (
+          (isOwner(userId) &&
+            request.resource.data.role == resource.data.role &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'displayName',
+              'updatedAt'
+            ])) ||
+          (isAdmin() &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'displayName',
+              'role',
+              'updatedAt'
+            ]))
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
