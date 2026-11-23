@@ -1,0 +1,269 @@
+{
+  "entities": {
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Represents a Branch-to-Master chat channel stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "branchKey": {
+          "type": "string",
+          "description": "Normalized branch identifier matching the document ID",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9_-]+$"
+        },
+        "branchLabel": {
+          "type": "string",
+          "description": "Human-readable branch display name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who initialized or owns this branch thread",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "lastMessage": {
+          "type": "string",
+          "description": "Preview of the latest message in the thread",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "lastSenderRole": {
+          "type": "string",
+          "enum": ["master", "branch"],
+          "description": "Role of the last sender"
+        },
+        "lastSenderLabel": {
+          "type": "string",
+          "description": "Display label of the last sender",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when thread was created"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when thread was last updated"
+        }
+      },
+      "required": [
+        "branchKey",
+        "branchLabel",
+        "ownerUid",
+        "lastMessage",
+        "lastSenderRole",
+        "lastSenderLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a Branch-to-Master chat thread.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Message document ID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "branchKey": {
+          "type": "string",
+          "description": "Normalized branch identifier matching parent thread",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9_-]+$"
+        },
+        "branchLabel": {
+          "type": "string",
+          "description": "Branch display name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["master", "branch"],
+          "description": "Whether message was sent by Master or Branch"
+        },
+        "senderLabel": {
+          "type": "string",
+          "description": "Display label of sender (e.g. MASTER or branch name)",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "senderUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the authenticated sender",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "text": {
+          "type": "string",
+          "description": "Plain-text chat message content",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when message was sent"
+        }
+      },
+      "required": [
+        "id",
+        "branchKey",
+        "branchLabel",
+        "senderRole",
+        "senderLabel",
+        "senderUid",
+        "text",
+        "createdAt"
+      ]
+    },
+    "LiveDevicePresence": {
+      "title": "LiveDevicePresence",
+      "description": "Tracks authenticated live device connections currently viewing the portal link.",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "description": "Unique browser/device presence session ID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the connected user",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "role": {
+          "type": "string",
+          "enum": ["master", "branch", "guest"],
+          "description": "Active portal role of the device"
+        },
+        "branchLabel": {
+          "type": "string",
+          "description": "Branch label or portal state",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "deviceType": {
+          "type": "string",
+          "enum": ["mobile", "tablet", "desktop"],
+          "description": "Form factor of connected device"
+        },
+        "browser": {
+          "type": "string",
+          "description": "Detected browser name",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": ["online", "offline"],
+          "description": "Live connection state"
+        },
+        "openedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when session opened"
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest heartbeat"
+        }
+      },
+      "required": [
+        "deviceId",
+        "uid",
+        "role",
+        "branchLabel",
+        "deviceType",
+        "browser",
+        "status",
+        "openedAt",
+        "lastSeenAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile with role protection.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["viewer", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/chat_threads/{branchKey}": {
+      "schema": {
+        "$ref": "#/entities/ChatThread"
+      },
+      "description": "Branch-to-Master conversation threads"
+    },
+    "/chat_threads/{branchKey}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ChatMessage"
+      },
+      "description": "Real-time chat messages within a branch thread"
+    },
+    "/live_devices/{deviceId}": {
+      "schema": {
+        "$ref": "#/entities/LiveDevicePresence"
+      },
+      "description": "Authenticated live device sessions currently open on the live link"
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Authenticated user profiles"
+    }
+  }
+}

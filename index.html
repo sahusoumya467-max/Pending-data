@@ -5359,6 +5359,15 @@
                     <i class="fa-solid fa-star"></i>
                     <span class="action-btn-label">Rating</span>
                 </button>
+                <button class="topbar-action-btn" onclick="window.dispatchEvent(new CustomEvent('portal-toggle-live-devices'))" id="topbarLiveDevicesBtn" title="View Live Devices Open Right Now">
+                    <i class="fa-solid fa-signal" style="color: #10b981;"></i>
+                    <span class="action-btn-label">Live: <strong id="topbarLiveDeviceCountValue">1</strong></span>
+                </button>
+                <button class="topbar-action-btn" onclick="window.dispatchEvent(new CustomEvent('portal-open-chat'))" id="topbarChatBtn" title="Open Branch ↔ Master Live Chat" style="position: relative;">
+                    <i class="fa-solid fa-comments" style="color: #0f766e;"></i>
+                    <span class="action-btn-label">Chat</span>
+                    <span id="topbarChatUnreadBadge" style="display: none; position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 0.65rem; font-weight: 800; align-items: center; justify-content: center;"></span>
+                </button>
                 <button class="topbar-action-btn" onclick="toggleDarkMode()" id="darkModeBtn" title="Toggle Light/Dark Theme">
                     <i class="fa-solid fa-moon"></i>
                 </button>
@@ -7357,6 +7366,7 @@
         err.style.display = 'none';
         document.getElementById('mainLoginOverlay').style.display = 'none';
         if (typeof pauseLogin3dScene === 'function') pauseLogin3dScene();
+        window.dispatchEvent(new CustomEvent('portal-auth-login', { detail: { password: pass } }));
 
         // Start fetching Google Sheets immediately in parallel with the post-login 3D transition
         const perms = getAdminFeaturePermissions();
@@ -11960,6 +11970,7 @@
     }
 
     function logoutApp() {
+        window.dispatchEvent(new CustomEvent('portal-auth-logout'));
         loggedInUser = null;
         sessionStorage.removeItem('admin_credit_unlocked_ganjam');
         sessionStorage.removeItem('admin_maintenance_bypass');
@@ -11993,5 +12004,6 @@
     }
 
 </script>
+<script type="module" src="/src/main.tsx"></script>
 </body>
 </html>
