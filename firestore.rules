@@ -79,6 +79,7 @@ service cloud.firestore {
           'senderRole',
           'senderLabel',
           'senderUid',
+          'threadOwnerUid',
           'text',
           'createdAt'
         ]) &&
@@ -89,6 +90,7 @@ service cloud.firestore {
           'senderRole',
           'senderLabel',
           'senderUid',
+          'threadOwnerUid',
           'text',
           'createdAt'
         ]) &&
@@ -98,6 +100,7 @@ service cloud.firestore {
         data.senderRole in ['master', 'branch'] &&
         isValidString(data.senderLabel, 1, 80) &&
         isValidString(data.senderUid, 1, 128) &&
+        isValidString(data.threadOwnerUid, 1, 128) &&
         isValidString(data.text, 1, 1000) &&
         data.createdAt is timestamp;
     }
@@ -209,7 +212,11 @@ service cloud.firestore {
 
         allow list: if isSignedIn() &&
           isValidBranchKey(branchKey) &&
-          (resource.data.senderUid == request.auth.uid || isAdmin());
+          (
+            resource.data.threadOwnerUid == request.auth.uid ||
+            resource.data.senderUid == request.auth.uid ||
+            isAdmin()
+          );
 
         allow create: if isSignedIn() &&
           isValidBranchKey(branchKey) &&
@@ -218,6 +225,7 @@ service cloud.firestore {
           request.resource.data.id == messageId &&
           request.resource.data.branchKey == branchKey &&
           request.resource.data.senderUid == request.auth.uid &&
+          request.resource.data.threadOwnerUid == get(/databases/$(database)/documents/chat_threads/$(branchKey)).data.ownerUid &&
           request.resource.data.createdAt == request.time &&
           (
             isAdmin() ||

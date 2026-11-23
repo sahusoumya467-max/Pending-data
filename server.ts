@@ -8,7 +8,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const MASTER_PASSWORDS = new Set(['Ganjam@123', 'Credit@123', 'Soumya@123']);
+const MASTER_PASSWORDS = new Set(['Ganjam@123', 'Credit@123', 'Soumya@123', 'Credit@12687']);
 const VALID_BRANCH_NAMES = [
   'Odagaon', 'Godipada', 'Digapahandi', 'Aska', 'Buguda', 'Gania',
   'Chhatrapur', 'Indanpur', 'Nayagarh', 'Hinjilicut', 'Surada',
@@ -51,6 +51,17 @@ interface ConnectedDeviceState {
   isAlive: boolean;
   msgWindowStart: number;
   msgCountInWindow: number;
+}
+
+interface HttpDeviceState {
+  deviceId: string;
+  role: 'guest' | 'branch' | 'master';
+  branchKey: string | null;
+  branchLabel: string;
+  deviceType: 'mobile' | 'tablet' | 'desktop';
+  browser: string;
+  connectedAtMs: number;
+  lastSeenAtMs: number;
 }
 
 const DATA_DIR = path.join(__dirname, '.data');
@@ -435,43 +446,184 @@ async function aggregateCurrentAffairs(forceRefresh = false) {
 
 async function startServer() {
   const app = express();
+  app.use(express.json({ limit: '64kb' }));
+  app.use(express.text({ type: 'text/plain', limit: '8kb' }));
+
   const PORT = Number(process.env.PORT) || 3000;
   const server = http.createServer(app);
   const wss = new WebSocketServer({ server, path: '/ws/live' });
 
   const clients = new Map<WebSocket, ConnectedDeviceState>();
+  const httpDevices = new Map<string, HttpDeviceState>();
+  const httpRateLimits = new Map<string, { windowStart: number; count: number }>();
+  const HTTP_DEVICE_TTL_MS = 35_000;
+
+  function sanitizeDeviceId(raw: unknown): string {
+    return String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  }
+
+  function sanitizeDeviceType(raw: unknown): 'mobile' | 'tablet' | 'desktop' {
+    const dt = String(raw || '');
+    if (dt === 'mobile' || dt === 'tablet' || dt === 'desktop') return dt;
+    return 'desktop';
+  }
+
+  function sanitizeBrowser(raw: unknown): string {
+    return String(raw || '').trim().slice(0, 32) || 'Browser';
+  }
+
+  function pruneStaleHttpDevices(): boolean {
+    const now = Date.now();
+    let changed = false;
+    for (const [id, dev] of httpDevices.entries()) {
+      if (now - dev.lastSeenAtMs > HTTP_DEVICE_TTL_MS) {
+        httpDevices.delete(id);
+        changed = true;
+      }
+    }
+    for (const [id, rl] of httpRateLimits.entries()) {
+      if (now - rl.windowStart > 60_000) {
+        httpRateLimits.delete(id);
+      }
+    }
+    return changed;
+  }
+
+  function upsertHttpDevice(params: {
+    deviceId: string;
+    deviceType?: unknown;
+    browser?: unknown;
+    role?: 'guest' | 'branch' | 'master';
+    branchKey?: string | null;
+    branchLabel?: string;
+    forceResetToGuest?: boolean;
+  }): boolean {
+    const cleanId = sanitizeDeviceId(params.deviceId);
+    if (!cleanId) return false;
+    const now = Date.now();
+    const existing = httpDevices.get(cleanId);
+    const nextRole = params.forceResetToGuest
+      ? 'guest'
+      : params.role ?? existing?.role ?? 'guest';
+    const nextBranchKey = params.forceResetToGuest
+      ? null
+      : params.role !== undefined
+        ? (params.branchKey ?? null)
+        : (existing?.branchKey ?? null);
+    const nextBranchLabel = params.forceResetToGuest
+      ? 'Login Screen'
+      : params.role !== undefined
+        ? (params.branchLabel || 'Login Screen')
+        : (existing?.branchLabel || 'Login Screen');
+
+    const nextDeviceType = params.deviceType !== undefined
+      ? sanitizeDeviceType(params.deviceType)
+      : (existing?.deviceType ?? 'desktop');
+    const nextBrowser = params.browser !== undefined
+      ? sanitizeBrowser(params.browser)
+      : (existing?.browser ?? 'Browser');
+
+    const changed =
+      !existing ||
+      existing.role !== nextRole ||
+      existing.branchKey !== nextBranchKey ||
+      existing.branchLabel !== nextBranchLabel ||
+      existing.deviceType !== nextDeviceType ||
+      existing.browser !== nextBrowser;
+
+    httpDevices.set(cleanId, {
+      deviceId: cleanId,
+      role: nextRole,
+      branchKey: nextBranchKey,
+      branchLabel: nextBranchLabel,
+      deviceType: nextDeviceType,
+      browser: nextBrowser,
+      connectedAtMs: existing?.connectedAtMs ?? now,
+      lastSeenAtMs: now,
+    });
+
+    // Keep any matching open WebSocket state synchronized with the same deviceId
+    for (const wsState of clients.values()) {
+      if (wsState.deviceId === cleanId) {
+        if (params.forceResetToGuest) {
+          wsState.role = 'guest';
+          wsState.branchKey = null;
+          wsState.branchLabel = 'Login Screen';
+        } else if (params.role && params.role !== 'guest') {
+          wsState.role = params.role;
+          wsState.branchKey = params.branchKey ?? null;
+          wsState.branchLabel = params.branchLabel || wsState.branchLabel;
+        }
+      }
+    }
+
+    return changed;
+  }
 
   function buildPresenceSnapshot() {
-    const devices: Array<{
-      deviceId: string;
-      role: 'guest' | 'branch' | 'master';
-      branchLabel: string;
-      deviceType: 'mobile' | 'tablet' | 'desktop';
-      browser: string;
-      connectedAtMs: number;
-    }> = [];
+    pruneStaleHttpDevices();
+    const byDeviceId = new Map<
+      string,
+      {
+        deviceId: string;
+        role: 'guest' | 'branch' | 'master';
+        branchLabel: string;
+        deviceType: 'mobile' | 'tablet' | 'desktop';
+        browser: string;
+        connectedAtMs: number;
+      }
+    >();
+
+    for (const dev of httpDevices.values()) {
+      byDeviceId.set(dev.deviceId, {
+        deviceId: dev.deviceId,
+        role: dev.role,
+        branchLabel: dev.branchLabel,
+        deviceType: dev.deviceType,
+        browser: dev.browser,
+        connectedAtMs: dev.connectedAtMs,
+      });
+    }
+
+    for (const [ws, state] of clients.entries()) {
+      if (ws.readyState !== WebSocket.OPEN) continue;
+      const existing = byDeviceId.get(state.deviceId);
+      if (existing) {
+        const useWsRole = state.role !== 'guest' || existing.role === 'guest';
+        byDeviceId.set(state.deviceId, {
+          deviceId: state.deviceId,
+          role: useWsRole ? state.role : existing.role,
+          branchLabel: useWsRole ? state.branchLabel : existing.branchLabel,
+          deviceType: state.deviceType || existing.deviceType,
+          browser: state.browser || existing.browser,
+          connectedAtMs: Math.min(state.connectedAtMs, existing.connectedAtMs),
+        });
+      } else {
+        byDeviceId.set(state.deviceId, {
+          deviceId: state.deviceId,
+          role: state.role,
+          branchLabel: state.branchLabel,
+          deviceType: state.deviceType,
+          browser: state.browser,
+          connectedAtMs: state.connectedAtMs,
+        });
+      }
+    }
+
+    const devices = Array.from(byDeviceId.values());
     let masterOnlineCount = 0;
     let branchOnlineCount = 0;
     let guestOnlineCount = 0;
     const onlineBranches = new Set<string>();
 
-    for (const [ws, state] of clients.entries()) {
-      if (ws.readyState !== WebSocket.OPEN) continue;
-      if (state.role === 'master') masterOnlineCount += 1;
-      else if (state.role === 'branch') {
+    for (const d of devices) {
+      if (d.role === 'master') masterOnlineCount += 1;
+      else if (d.role === 'branch') {
         branchOnlineCount += 1;
-        onlineBranches.add(state.branchLabel);
+        onlineBranches.add(d.branchLabel);
       } else {
         guestOnlineCount += 1;
       }
-      devices.push({
-        deviceId: state.deviceId,
-        role: state.role,
-        branchLabel: state.branchLabel,
-        deviceType: state.deviceType,
-        browser: state.browser,
-        connectedAtMs: state.connectedAtMs,
-      });
     }
 
     return {
@@ -498,6 +650,80 @@ async function startServer() {
         ws.send(raw);
       }
     }
+  }
+
+  function appendAndBroadcastMessage(params: {
+    senderRole: 'master' | 'branch';
+    senderBranchKey: string | null;
+    senderBranchLabel: string;
+    requestedBranchKey?: string;
+    text: string;
+    rawId?: string;
+  }): { ok: true; message: RealtimeChatMessage; duplicate?: boolean } | { ok: false; error: string } {
+    const text = String(params.text || '').trim().slice(0, 1000);
+    if (!text) {
+      return { ok: false, error: 'Message text cannot be empty.' };
+    }
+
+    let targetBranchKey = '';
+    let targetBranchLabel = '';
+
+    if (params.senderRole === 'branch' && params.senderBranchKey) {
+      targetBranchKey = params.senderBranchKey;
+      targetBranchLabel = params.senderBranchLabel;
+    } else if (params.senderRole === 'master') {
+      const requestedKey = normalizeBranchKeyServer(String(params.requestedBranchKey || ''));
+      const matchedBranch = VALID_BRANCH_NAMES.find(
+        (b) => normalizeBranchKeyServer(b) === requestedKey
+      );
+      if (!matchedBranch) {
+        return { ok: false, error: 'Invalid target branch selected.' };
+      }
+      targetBranchKey = requestedKey;
+      targetBranchLabel = matchedBranch;
+    } else {
+      return { ok: false, error: 'Unauthorized chat session.' };
+    }
+
+    const now = Date.now();
+    const cleanId = String(params.rawId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
+    const msgId = cleanId || `msg_${now}_${Math.random().toString(36).slice(2, 7)}`;
+
+    const existingList = chatStore.messagesByBranch[targetBranchKey] || [];
+    const existingMsg = existingList.find((m) => m.id === msgId);
+    if (existingMsg) {
+      return { ok: true, message: existingMsg, duplicate: true };
+    }
+
+    const message: RealtimeChatMessage = {
+      id: msgId,
+      branchKey: targetBranchKey,
+      branchLabel: targetBranchLabel,
+      senderRole: params.senderRole,
+      senderLabel: params.senderRole === 'master' ? 'MASTER' : params.senderBranchLabel,
+      text,
+      createdAtMs: now,
+    };
+
+    existingList.push(message);
+    if (existingList.length > 300) {
+      existingList.splice(0, existingList.length - 300);
+    }
+    chatStore.messagesByBranch[targetBranchKey] = existingList;
+    saveChatStore();
+
+    const outgoing = JSON.stringify({ type: 'chat:message', message });
+    for (const [peerWs, peerState] of clients.entries()) {
+      if (peerWs.readyState !== WebSocket.OPEN) continue;
+      const isMasterPeer = peerState.role === 'master';
+      const isTargetBranchPeer =
+        peerState.role === 'branch' && peerState.branchKey === targetBranchKey;
+      if (isMasterPeer || isTargetBranchPeer) {
+        peerWs.send(outgoing);
+      }
+    }
+
+    return { ok: true, message };
   }
 
   wss.on('connection', (ws) => {
@@ -535,12 +761,10 @@ async function startServer() {
       const type = String(data.type || '');
 
       if (type === 'presence:hello') {
-        const rawId = String(data.deviceId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+        const rawId = sanitizeDeviceId(data.deviceId);
         if (rawId) state.deviceId = rawId;
-        const dt = String(data.deviceType || '');
-        if (dt === 'mobile' || dt === 'tablet' || dt === 'desktop') state.deviceType = dt;
-        const br = String(data.browser || '').trim().slice(0, 32);
-        if (br) state.browser = br;
+        state.deviceType = sanitizeDeviceType(data.deviceType);
+        state.browser = sanitizeBrowser(data.browser);
         broadcastPresence();
         return;
       }
@@ -549,6 +773,7 @@ async function startServer() {
         state.role = 'guest';
         state.branchKey = null;
         state.branchLabel = 'Login Screen';
+        upsertHttpDevice({ deviceId: state.deviceId, forceResetToGuest: true });
         broadcastPresence();
         return;
       }
@@ -566,6 +791,14 @@ async function startServer() {
         state.role = authResult.role;
         state.branchKey = authResult.branchKey;
         state.branchLabel = authResult.branchLabel;
+        upsertHttpDevice({
+          deviceId: state.deviceId,
+          deviceType: state.deviceType,
+          browser: state.browser,
+          role: authResult.role,
+          branchKey: authResult.branchKey,
+          branchLabel: authResult.branchLabel,
+        });
 
         if (authResult.role === 'master') {
           sendJson(ws, {
@@ -628,62 +861,16 @@ async function startServer() {
           return;
         }
 
-        const text = String(data.text || '').trim().slice(0, 1000);
-        if (!text) return;
-
-        let targetBranchKey = '';
-        let targetBranchLabel = '';
-
-        if (state.role === 'branch' && state.branchKey) {
-          targetBranchKey = state.branchKey;
-          targetBranchLabel = state.branchLabel;
-        } else if (state.role === 'master') {
-          const requestedKey = normalizeBranchKeyServer(String(data.branchKey || ''));
-          const matchedBranch = VALID_BRANCH_NAMES.find(
-            (b) => normalizeBranchKeyServer(b) === requestedKey
-          );
-          if (!matchedBranch) {
-            sendJson(ws, { type: 'chat:error', message: 'Invalid target branch selected.' });
-            return;
-          }
-          targetBranchKey = requestedKey;
-          targetBranchLabel = matchedBranch;
-        }
-
-        const rawId = String(data.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
-        const msgId = rawId || `msg_${now}_${Math.random().toString(36).slice(2, 7)}`;
-
-        const existingList = chatStore.messagesByBranch[targetBranchKey] || [];
-        if (existingList.some((m) => m.id === msgId)) {
-          return; // Idempotent duplicate guard
-        }
-
-        const message: RealtimeChatMessage = {
-          id: msgId,
-          branchKey: targetBranchKey,
-          branchLabel: targetBranchLabel,
+        const result = appendAndBroadcastMessage({
           senderRole: state.role,
-          senderLabel: state.role === 'master' ? 'MASTER' : state.branchLabel,
-          text,
-          createdAtMs: now,
-        };
-
-        existingList.push(message);
-        if (existingList.length > 300) {
-          existingList.splice(0, existingList.length - 300);
-        }
-        chatStore.messagesByBranch[targetBranchKey] = existingList;
-        saveChatStore();
-
-        const outgoing = JSON.stringify({ type: 'chat:message', message });
-        for (const [peerWs, peerState] of clients.entries()) {
-          if (peerWs.readyState !== WebSocket.OPEN) continue;
-          const isMasterPeer = peerState.role === 'master';
-          const isTargetBranchPeer =
-            peerState.role === 'branch' && peerState.branchKey === targetBranchKey;
-          if (isMasterPeer || isTargetBranchPeer) {
-            peerWs.send(outgoing);
-          }
+          senderBranchKey: state.branchKey,
+          senderBranchLabel: state.branchLabel,
+          requestedBranchKey: String(data.branchKey || ''),
+          text: String(data.text || ''),
+          rawId: String(data.id || ''),
+        });
+        if (!result.ok) {
+          sendJson(ws, { type: 'chat:error', message: result.error });
         }
       }
     });
@@ -700,7 +887,7 @@ async function startServer() {
   });
 
   const heartbeatInterval = setInterval(() => {
-    let changed = false;
+    let changed = pruneStaleHttpDevices();
     for (const [ws, state] of clients.entries()) {
       if (!state.isAlive) {
         clients.delete(ws);
@@ -717,7 +904,7 @@ async function startServer() {
       }
     }
     if (changed) broadcastPresence();
-  }, 25000);
+  }, 15000);
 
   wss.on('close', () => {
     clearInterval(heartbeatInterval);
@@ -726,6 +913,227 @@ async function startServer() {
   app.get('/api/live-status', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ success: true, ...buildPresenceSnapshot() });
+  });
+
+  // HTTP REST fallback endpoints so mobile/proxy devices work identically even if WebSocket is blocked
+  app.post('/api/presence/ping', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const body = (req.body && typeof req.body === 'object') ? req.body : {};
+    const deviceId = sanitizeDeviceId(body.deviceId) || `http_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    let role: 'guest' | 'branch' | 'master' | undefined;
+    let branchKey: string | null | undefined;
+    let branchLabel: string | undefined;
+    const forceResetToGuest = Boolean(body.logout);
+
+    if (!forceResetToGuest && typeof body.password === 'string' && body.password.trim()) {
+      const auth = verifyPortalPassword(body.password);
+      if (auth.valid && auth.role && auth.branchLabel) {
+        role = auth.role;
+        branchKey = auth.branchKey;
+        branchLabel = auth.branchLabel;
+      }
+    }
+
+    const changed = upsertHttpDevice({
+      deviceId,
+      deviceType: body.deviceType,
+      browser: body.browser,
+      role,
+      branchKey,
+      branchLabel,
+      forceResetToGuest,
+    });
+
+    if (changed) broadcastPresence();
+    res.json({ success: true, snapshot: buildPresenceSnapshot() });
+  });
+
+  app.post('/api/presence/leave', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    let parsed: Record<string, unknown> = {};
+    if (typeof req.body === 'string') {
+      try {
+        parsed = JSON.parse(req.body);
+      } catch {
+        parsed = {};
+      }
+    } else if (req.body && typeof req.body === 'object') {
+      parsed = req.body as Record<string, unknown>;
+    }
+    const deviceId = sanitizeDeviceId(parsed.deviceId);
+    if (deviceId && httpDevices.delete(deviceId)) {
+      broadcastPresence();
+    }
+    res.json({ success: true });
+  });
+
+  app.post('/api/chat/auth', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const body = (req.body && typeof req.body === 'object') ? req.body : {};
+    const authResult = verifyPortalPassword(String(body.password || ''));
+    if (!authResult.valid || !authResult.role || !authResult.branchLabel) {
+      res.status(401).json({
+        success: false,
+        error: 'Invalid Branch Password or Master Password.',
+      });
+      return;
+    }
+
+    const deviceId = sanitizeDeviceId(body.deviceId);
+    if (deviceId) {
+      const changed = upsertHttpDevice({
+        deviceId,
+        deviceType: body.deviceType,
+        browser: body.browser,
+        role: authResult.role,
+        branchKey: authResult.branchKey,
+        branchLabel: authResult.branchLabel,
+      });
+      if (changed) broadcastPresence();
+    }
+
+    if (authResult.role === 'master') {
+      res.json({
+        success: true,
+        role: 'master',
+        branchKey: null,
+        branchLabel: 'MASTER',
+        threads: getAllThreadSummaries(),
+        snapshot: buildPresenceSnapshot(),
+      });
+      return;
+    }
+
+    const branchKey = authResult.branchKey!;
+    const history = chatStore.messagesByBranch[branchKey] || [];
+    res.json({
+      success: true,
+      role: 'branch',
+      branchKey,
+      branchLabel: authResult.branchLabel,
+      messages: history.slice(-150),
+      snapshot: buildPresenceSnapshot(),
+    });
+  });
+
+  app.post('/api/chat/sync', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const body = (req.body && typeof req.body === 'object') ? req.body : {};
+    const authResult = verifyPortalPassword(String(body.password || ''));
+    if (!authResult.valid || !authResult.role || !authResult.branchLabel) {
+      res.status(401).json({
+        success: false,
+        error: 'Invalid Branch Password or Master Password.',
+      });
+      return;
+    }
+
+    const deviceId = sanitizeDeviceId(body.deviceId);
+    if (deviceId) {
+      const changed = upsertHttpDevice({
+        deviceId,
+        deviceType: body.deviceType,
+        browser: body.browser,
+        role: authResult.role,
+        branchKey: authResult.branchKey,
+        branchLabel: authResult.branchLabel,
+      });
+      if (changed) broadcastPresence();
+    }
+
+    if (authResult.role === 'master') {
+      const requestedKey = body.branchKey ? normalizeBranchKeyServer(String(body.branchKey)) : '';
+      const validRequested = requestedKey && VALID_BRANCH_NAMES.some(
+        (b) => normalizeBranchKeyServer(b) === requestedKey
+      );
+      const messages = validRequested
+        ? (chatStore.messagesByBranch[requestedKey] || []).slice(-150)
+        : [];
+      res.json({
+        success: true,
+        role: 'master',
+        branchKey: validRequested ? requestedKey : null,
+        branchLabel: 'MASTER',
+        threads: getAllThreadSummaries(),
+        messages,
+        snapshot: buildPresenceSnapshot(),
+      });
+      return;
+    }
+
+    // Strict server-side room isolation: branch can ONLY read its own thread
+    const branchKey = authResult.branchKey!;
+    const history = chatStore.messagesByBranch[branchKey] || [];
+    res.json({
+      success: true,
+      role: 'branch',
+      branchKey,
+      branchLabel: authResult.branchLabel,
+      messages: history.slice(-150),
+      snapshot: buildPresenceSnapshot(),
+    });
+  });
+
+  app.post('/api/chat/send', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const body = (req.body && typeof req.body === 'object') ? req.body : {};
+    const authResult = verifyPortalPassword(String(body.password || ''));
+    if (!authResult.valid || !authResult.role || !authResult.branchLabel) {
+      res.status(401).json({
+        success: false,
+        error: 'Please unlock chat with your Branch Password or Master Password first.',
+      });
+      return;
+    }
+
+    const deviceId = sanitizeDeviceId(body.deviceId) || req.ip || 'anon';
+    const now = Date.now();
+    const rl = httpRateLimits.get(deviceId) || { windowStart: now, count: 0 };
+    if (now - rl.windowStart > 10_000) {
+      rl.windowStart = now;
+      rl.count = 0;
+    }
+    rl.count += 1;
+    httpRateLimits.set(deviceId, rl);
+    if (rl.count > 20) {
+      res.status(429).json({
+        success: false,
+        error: 'You are sending messages too quickly. Please wait a moment.',
+      });
+      return;
+    }
+
+    if (body.deviceId) {
+      const changed = upsertHttpDevice({
+        deviceId,
+        deviceType: body.deviceType,
+        browser: body.browser,
+        role: authResult.role,
+        branchKey: authResult.branchKey,
+        branchLabel: authResult.branchLabel,
+      });
+      if (changed) broadcastPresence();
+    }
+
+    const result = appendAndBroadcastMessage({
+      senderRole: authResult.role,
+      senderBranchKey: authResult.branchKey,
+      senderBranchLabel: authResult.branchLabel,
+      requestedBranchKey: String(body.branchKey || ''),
+      text: String(body.text || ''),
+      rawId: String(body.id || ''),
+    });
+
+    if (!result.ok) {
+      res.status(400).json({ success: false, error: result.error });
+      return;
+    }
+
+    res.json({
+      success: true,
+      message: result.message,
+      duplicate: Boolean(result.duplicate),
+    });
   });
 
   app.get('/api/current-affairs', async (req, res) => {

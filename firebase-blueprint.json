@@ -105,6 +105,12 @@
           "minLength": 1,
           "maxLength": 128
         },
+        "threadOwnerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the parent thread owner for secure bidirectional list queries",
+          "minLength": 1,
+          "maxLength": 128
+        },
         "text": {
           "type": "string",
           "description": "Plain-text chat message content",
@@ -124,6 +130,7 @@
         "senderRole",
         "senderLabel",
         "senderUid",
+        "threadOwnerUid",
         "text",
         "createdAt"
       ]

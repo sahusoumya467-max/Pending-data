@@ -147,6 +147,9 @@ export const PortalRealtimeWidget: React.FC = () => {
   const clientDevice = useMemo(() => detectClientDevice(), []);
 
   const [wsConnected, setWsConnected] = useState(false);
+  const [httpConnected, setHttpConnected] = useState(false);
+  const isLiveConnected = wsConnected || httpConnected;
+
   const [presence, setPresence] = useState<PresenceSnapshot>({
     liveDeviceCount: 1,
     masterOnlineCount: 0,
@@ -162,6 +165,8 @@ export const PortalRealtimeWidget: React.FC = () => {
   const [chatSession, setChatSession] = useState<ChatAuthSession | null>(null);
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [sendBusy, setSendBusy] = useState(false);
   const [showSwitchAuth, setShowSwitchAuth] = useState(false);
 
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
@@ -182,7 +187,10 @@ export const PortalRealtimeWidget: React.FC = () => {
   const activePasswordRef = useRef<string | null>(null);
   const chatOpenRef = useRef(chatOpen);
   const selectedBranchRef = useRef(selectedBranchKey);
+  const chatSessionRef = useRef<ChatAuthSession | null>(chatSession);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const seenMsgIdsRef = useRef<Set<string>>(new Set());
+  const prevThreadTimestampsRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
     chatOpenRef.current = chatOpen;
@@ -191,6 +199,10 @@ export const PortalRealtimeWidget: React.FC = () => {
   useEffect(() => {
     selectedBranchRef.current = selectedBranchKey;
   }, [selectedBranchKey]);
+
+  useEffect(() => {
+    chatSessionRef.current = chatSession;
+  }, [chatSession]);
 
   const sendWs = useCallback((payload: Record<string, unknown>) => {
     const ws = wsRef.current;
@@ -201,126 +213,331 @@ export const PortalRealtimeWidget: React.FC = () => {
     return false;
   }, []);
 
-  const mergeMessagesIdempotent = useCallback((branchKey: string, incoming: ChatMessageItem[]) => {
-    setMessagesByBranch((prev) => {
-      const existing = prev[branchKey] || [];
-      const byId = new Map<string, ChatMessageItem>();
-      existing.forEach((m) => byId.set(m.id, m));
-      incoming.forEach((m) => byId.set(m.id, m));
-      const sorted = Array.from(byId.values()).sort((a, b) => a.createdAtMs - b.createdAtMs);
-      return { ...prev, [branchKey]: sorted };
-    });
+  const applyPresenceSnapshot = useCallback((snapshot: PresenceSnapshot) => {
+    setPresence(snapshot);
+    const badge = document.getElementById('topbarLiveDeviceCountValue');
+    if (badge) {
+      badge.textContent = String(snapshot.liveDeviceCount || 1);
+    }
   }, []);
 
-  // Connect WebSocket for Live Open Devices counter & Real-Time Chat
+  const mergeMessagesIdempotent = useCallback(
+    (branchKey: string, incoming: ChatMessageItem[], markUnreadForNew = false) => {
+      if (!incoming || incoming.length === 0) return;
+
+      let newlyArrivedForUnread = 0;
+      const myRole = chatSessionRef.current?.role;
+      const isViewingThis =
+        chatOpenRef.current && selectedBranchRef.current === branchKey;
+
+      incoming.forEach((m) => {
+        const wasSeen = seenMsgIdsRef.current.has(m.id);
+        seenMsgIdsRef.current.add(m.id);
+        if (markUnreadForNew && !wasSeen && !isViewingThis && m.senderRole !== myRole) {
+          newlyArrivedForUnread += 1;
+        }
+      });
+
+      setMessagesByBranch((prev) => {
+        const existing = prev[branchKey] || [];
+        const byId = new Map<string, ChatMessageItem>();
+        existing.forEach((m) => byId.set(m.id, m));
+        incoming.forEach((m) => byId.set(m.id, m));
+        const sorted = Array.from(byId.values()).sort((a, b) => a.createdAtMs - b.createdAtMs);
+        return { ...prev, [branchKey]: sorted };
+      });
+
+      if (newlyArrivedForUnread > 0) {
+        setUnreadByBranch((prev) => ({
+          ...prev,
+          [branchKey]: (prev[branchKey] || 0) + newlyArrivedForUnread,
+        }));
+      }
+    },
+    []
+  );
+
+  const applyThreadsFromServer = useCallback((incomingThreads: ThreadSummary[], trackUnread: boolean) => {
+    if (!Array.isArray(incomingThreads)) return;
+    if (trackUnread) {
+      const updates: Record<string, number> = {};
+      incomingThreads.forEach((t) => {
+        const prevTs = prevThreadTimestampsRef.current[t.branchKey];
+        if (
+          prevTs !== undefined &&
+          t.lastMessageAtMs > prevTs &&
+          t.lastSenderRole === 'branch' &&
+          !(chatOpenRef.current && selectedBranchRef.current === t.branchKey)
+        ) {
+          updates[t.branchKey] = (updates[t.branchKey] || 0) + 1;
+        }
+        prevThreadTimestampsRef.current[t.branchKey] = t.lastMessageAtMs;
+      });
+      if (Object.keys(updates).length > 0) {
+        setUnreadByBranch((prev) => {
+          const next = { ...prev };
+          Object.entries(updates).forEach(([k, inc]) => {
+            next[k] = (next[k] || 0) + inc;
+          });
+          return next;
+        });
+      }
+    } else {
+      incomingThreads.forEach((t) => {
+        prevThreadTimestampsRef.current[t.branchKey] = t.lastMessageAtMs;
+      });
+    }
+    setThreads(incomingThreads);
+  }, []);
+
+  const applyAuthPayload = useCallback(
+    (data: {
+      role: 'master' | 'branch';
+      branchKey?: string | null;
+      branchLabel: string;
+      threads?: ThreadSummary[];
+      messages?: ChatMessageItem[];
+      snapshot?: PresenceSnapshot;
+    }) => {
+      const session: ChatAuthSession = {
+        role: data.role,
+        branchKey: data.branchKey || null,
+        branchLabel: data.branchLabel,
+      };
+      setChatSession(session);
+      setAuthError(null);
+      setShowSwitchAuth(false);
+
+      if (data.snapshot) {
+        applyPresenceSnapshot(data.snapshot);
+      }
+
+      if (Array.isArray(data.threads)) {
+        applyThreadsFromServer(data.threads, false);
+      }
+
+      if (session.role === 'branch' && session.branchKey) {
+        setSelectedBranchKey(session.branchKey);
+        if (Array.isArray(data.messages)) {
+          mergeMessagesIdempotent(session.branchKey, data.messages, false);
+        }
+      } else if (session.role === 'master') {
+        const allThreads = (data.threads || []) as ThreadSummary[];
+        const isMobileViewport = window.innerWidth <= 680;
+        setSelectedBranchKey((prev) => {
+          if (prev) return prev;
+          // On mobile, show the Branch Inbox list first so Master can tap any branch easily
+          if (isMobileViewport) return null;
+          const withHistory = allThreads.find((t) => t.messageCount > 0);
+          return withHistory ? withHistory.branchKey : allThreads[0]?.branchKey || null;
+        });
+      }
+    },
+    [applyPresenceSnapshot, applyThreadsFromServer, mergeMessagesIdempotent]
+  );
+
+  // Authenticate over HTTP REST (guaranteed to work even when WebSocket is blocked) + notify WS
+  const authenticateSession = useCallback(
+    async (password: string, fromManual = false): Promise<boolean> => {
+      const trimmed = String(password || '').trim();
+      if (!trimmed) return false;
+
+      if (fromManual) setAuthBusy(true);
+      activePasswordRef.current = trimmed;
+      pendingPasswordRef.current = trimmed;
+
+      // Also notify WebSocket immediately if open
+      sendWs({ type: 'chat:auth', password: trimmed });
+
+      try {
+        const res = await fetch('/api/chat/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            password: trimmed,
+            deviceId: clientDevice.deviceId,
+            deviceType: clientDevice.deviceType,
+            browser: clientDevice.browser,
+          }),
+        });
+        const data = await res.json();
+        setHttpConnected(true);
+        if (!res.ok || !data.success) {
+          if (fromManual) {
+            setAuthError(String(data.error || 'Invalid Branch Password or Master Password.'));
+          }
+          return false;
+        }
+        applyAuthPayload(data);
+        return true;
+      } catch {
+        setHttpConnected(false);
+        if (fromManual && !wsRef.current) {
+          setAuthError('Unable to reach live server. Please check your internet connection.');
+        }
+        return false;
+      } finally {
+        if (fromManual) setAuthBusy(false);
+      }
+    },
+    [applyAuthPayload, clientDevice, sendWs]
+  );
+
+  // Hybrid HTTP sync (presence + messages + threads) so mobile/proxy devices stay live without WS
+  const syncFromServer = useCallback(
+    async (overrideBranchKey?: string | null) => {
+      const pass = activePasswordRef.current;
+      try {
+        if (pass) {
+          const branchKeyToFetch =
+            overrideBranchKey !== undefined ? overrideBranchKey : selectedBranchRef.current;
+          const res = await fetch('/api/chat/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              password: pass,
+              branchKey: branchKeyToFetch || undefined,
+              deviceId: clientDevice.deviceId,
+              deviceType: clientDevice.deviceType,
+              browser: clientDevice.browser,
+            }),
+          });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!data.success) return;
+          setHttpConnected(true);
+
+          if (data.snapshot) {
+            applyPresenceSnapshot(data.snapshot as PresenceSnapshot);
+          }
+
+          if (!chatSessionRef.current) {
+            applyAuthPayload(data);
+            return;
+          }
+
+          if (Array.isArray(data.threads)) {
+            applyThreadsFromServer(data.threads as ThreadSummary[], true);
+          }
+
+          const targetKey = data.role === 'branch' ? data.branchKey : branchKeyToFetch;
+          if (targetKey && Array.isArray(data.messages)) {
+            mergeMessagesIdempotent(targetKey, data.messages as ChatMessageItem[], true);
+          }
+        } else {
+          const res = await fetch('/api/presence/ping', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              deviceId: clientDevice.deviceId,
+              deviceType: clientDevice.deviceType,
+              browser: clientDevice.browser,
+            }),
+          });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.success && data.snapshot) {
+            setHttpConnected(true);
+            applyPresenceSnapshot(data.snapshot as PresenceSnapshot);
+          }
+        }
+      } catch {
+        setHttpConnected(false);
+      }
+    },
+    [
+      applyAuthPayload,
+      applyPresenceSnapshot,
+      applyThreadsFromServer,
+      clientDevice,
+      mergeMessagesIdempotent,
+    ]
+  );
+
+  // Connect WebSocket for instant push updates (with automatic HTTP fallback underneath)
   useEffect(() => {
     let closedByCleanup = false;
     let reconnectTimer: number | null = null;
 
     const connect = () => {
       if (closedByCleanup) return;
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${proto}//${window.location.host}/ws/live`;
-      const ws = new WebSocket(wsUrl);
-      wsRef.current = ws;
+      try {
+        const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${proto}//${window.location.host}/ws/live`;
+        const ws = new WebSocket(wsUrl);
+        wsRef.current = ws;
 
-      ws.addEventListener('open', () => {
-        setWsConnected(true);
-        ws.send(
-          JSON.stringify({
-            type: 'presence:hello',
-            deviceId: clientDevice.deviceId,
-            deviceType: clientDevice.deviceType,
-            browser: clientDevice.browser,
-          })
-        );
-        const autoPass = activePasswordRef.current || pendingPasswordRef.current;
-        if (autoPass) {
-          ws.send(JSON.stringify({ type: 'chat:auth', password: autoPass }));
-        }
-      });
-
-      ws.addEventListener('message', (event) => {
-        try {
-          const data = JSON.parse(String(event.data));
-          if (data.type === 'presence:update' && data.snapshot) {
-            setPresence(data.snapshot as PresenceSnapshot);
-            // Update any topbar live count badge in index.html
-            const badge = document.getElementById('topbarLiveDeviceCountValue');
-            if (badge) {
-              badge.textContent = String(data.snapshot.liveDeviceCount || 1);
-            }
-          } else if (data.type === 'chat:auth:ok') {
-            const session: ChatAuthSession = {
-              role: data.role,
-              branchKey: data.branchKey || null,
-              branchLabel: data.branchLabel,
-            };
-            setChatSession(session);
-            setAuthError(null);
-            setShowSwitchAuth(false);
-            if (Array.isArray(data.threads)) {
-              setThreads(data.threads);
-            }
-            if (session.role === 'branch' && session.branchKey) {
-              setSelectedBranchKey(session.branchKey);
-              if (Array.isArray(data.messages)) {
-                mergeMessagesIdempotent(session.branchKey, data.messages);
-              }
-            } else if (session.role === 'master') {
-              const allThreads = (data.threads || []) as ThreadSummary[];
-              setSelectedBranchKey((prev) => {
-                if (prev) return prev;
-                const withHistory = allThreads.find((t) => t.messageCount > 0);
-                return withHistory ? withHistory.branchKey : allThreads[0]?.branchKey || null;
-              });
-            }
-          } else if (data.type === 'chat:auth:error') {
-            setAuthError(String(data.message || 'Invalid branch or master password.'));
-          } else if (data.type === 'chat:history' && data.branchKey) {
-            mergeMessagesIdempotent(data.branchKey, data.messages || []);
-          } else if (data.type === 'chat:message' && data.message) {
-            const msg = data.message as ChatMessageItem;
-            mergeMessagesIdempotent(msg.branchKey, [msg]);
-            setThreads((prev) =>
-              prev.map((t) =>
-                t.branchKey === msg.branchKey
-                  ? {
-                      ...t,
-                      messageCount: t.messageCount + 1,
-                      lastMessage: msg.text,
-                      lastSenderRole: msg.senderRole,
-                      lastMessageAtMs: msg.createdAtMs,
-                    }
-                  : t
-              )
-            );
-            const isViewingThis =
-              chatOpenRef.current && selectedBranchRef.current === msg.branchKey;
-            if (!isViewingThis) {
-              setUnreadByBranch((prev) => ({
-                ...prev,
-                [msg.branchKey]: (prev[msg.branchKey] || 0) + 1,
-              }));
-            }
-          } else if (data.type === 'chat:error') {
-            setChatError(String(data.message || 'Unable to send message.'));
+        ws.addEventListener('open', () => {
+          setWsConnected(true);
+          ws.send(
+            JSON.stringify({
+              type: 'presence:hello',
+              deviceId: clientDevice.deviceId,
+              deviceType: clientDevice.deviceType,
+              browser: clientDevice.browser,
+            })
+          );
+          const autoPass = activePasswordRef.current || pendingPasswordRef.current;
+          if (autoPass) {
+            ws.send(JSON.stringify({ type: 'chat:auth', password: autoPass }));
           }
-        } catch {
-          // ignore malformed messages
-        }
-      });
+        });
 
-      ws.addEventListener('close', () => {
-        setWsConnected(false);
-        if (!closedByCleanup) {
-          reconnectTimer = window.setTimeout(connect, 2200);
-        }
-      });
+        ws.addEventListener('message', (event) => {
+          try {
+            const data = JSON.parse(String(event.data));
+            if (data.type === 'presence:update' && data.snapshot) {
+              applyPresenceSnapshot(data.snapshot as PresenceSnapshot);
+            } else if (data.type === 'chat:auth:ok') {
+              applyAuthPayload(data);
+            } else if (data.type === 'chat:auth:error') {
+              setAuthError(String(data.message || 'Invalid branch or master password.'));
+            } else if (data.type === 'chat:history' && data.branchKey) {
+              mergeMessagesIdempotent(data.branchKey, data.messages || [], false);
+            } else if (data.type === 'chat:message' && data.message) {
+              const msg = data.message as ChatMessageItem;
+              const alreadySeen = seenMsgIdsRef.current.has(msg.id);
+              mergeMessagesIdempotent(msg.branchKey, [msg], true);
+              prevThreadTimestampsRef.current[msg.branchKey] = Math.max(
+                prevThreadTimestampsRef.current[msg.branchKey] || 0,
+                msg.createdAtMs
+              );
+              if (!alreadySeen) {
+                setThreads((prev) =>
+                  prev.map((t) =>
+                    t.branchKey === msg.branchKey
+                      ? {
+                          ...t,
+                          messageCount: t.messageCount + 1,
+                          lastMessage: msg.text,
+                          lastSenderRole: msg.senderRole,
+                          lastMessageAtMs: msg.createdAtMs,
+                        }
+                      : t
+                  )
+                );
+              }
+            } else if (data.type === 'chat:error') {
+              setChatError(String(data.message || 'Unable to send message.'));
+            }
+          } catch {
+            // ignore malformed messages
+          }
+        });
 
-      ws.addEventListener('error', () => {
+        ws.addEventListener('close', () => {
+          setWsConnected(false);
+          if (!closedByCleanup) {
+            reconnectTimer = window.setTimeout(connect, 2800);
+          }
+        });
+
+        ws.addEventListener('error', () => {
+          setWsConnected(false);
+        });
+      } catch {
         setWsConnected(false);
-      });
+      }
     };
 
     connect();
@@ -333,16 +550,62 @@ export const PortalRealtimeWidget: React.FC = () => {
         wsRef.current = null;
       }
     };
-  }, [clientDevice, mergeMessagesIdempotent]);
+  }, [applyAuthPayload, applyPresenceSnapshot, clientDevice, mergeMessagesIdempotent]);
+
+  // Initial startup pickup (eliminates mobile login race condition) + leave beacon + visibility resume
+  useEffect(() => {
+    const existingCred = (window as unknown as { __PORTAL_ACTIVE_CHAT_CREDENTIAL__?: string | null })
+      .__PORTAL_ACTIVE_CHAT_CREDENTIAL__;
+    if (typeof existingCred === 'string' && existingCred.trim()) {
+      void authenticateSession(existingCred, false);
+    } else {
+      void syncFromServer();
+    }
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void syncFromServer();
+      }
+    };
+
+    const sendLeaveBeacon = () => {
+      try {
+        const payload = JSON.stringify({ deviceId: clientDevice.deviceId });
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon('/api/presence/leave', payload);
+        }
+      } catch {
+        // ignore beacon errors on unload
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', sendLeaveBeacon);
+    window.addEventListener('beforeunload', sendLeaveBeacon);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', sendLeaveBeacon);
+      window.removeEventListener('beforeunload', sendLeaveBeacon);
+    };
+  }, [authenticateSession, clientDevice.deviceId, syncFromServer]);
+
+  // Hybrid polling fallback: 2.5s when WebSocket is down, 10s safety-net heartbeat when WS is up
+  useEffect(() => {
+    const intervalMs = wsConnected ? 10000 : 2500;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      void syncFromServer();
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [wsConnected, syncFromServer]);
 
   // Listen to portal login / logout / open-chat events from index.html
   useEffect(() => {
     const onPortalLogin = (e: Event) => {
       const detail = (e as CustomEvent<{ password?: string }>).detail;
       if (detail?.password) {
-        activePasswordRef.current = detail.password;
-        pendingPasswordRef.current = detail.password;
-        sendWs({ type: 'chat:auth', password: detail.password });
+        void authenticateSession(detail.password, false);
       }
     };
     const onPortalLogout = () => {
@@ -351,12 +614,24 @@ export const PortalRealtimeWidget: React.FC = () => {
       setChatSession(null);
       setSelectedBranchKey(null);
       sendWs({ type: 'chat:logout' });
+      void fetch('/api/presence/ping', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceId: clientDevice.deviceId,
+          deviceType: clientDevice.deviceType,
+          browser: clientDevice.browser,
+          logout: true,
+        }),
+      }).catch(() => {});
     };
     const onOpenChat = () => {
       setChatOpen(true);
+      void syncFromServer();
     };
     const onTogglePresence = () => {
       setPresenceOpen((v) => !v);
+      void syncFromServer();
     };
 
     window.addEventListener('portal-auth-login', onPortalLogin);
@@ -370,19 +645,20 @@ export const PortalRealtimeWidget: React.FC = () => {
       window.removeEventListener('portal-open-chat', onOpenChat);
       window.removeEventListener('portal-toggle-live-devices', onTogglePresence);
     };
-  }, [sendWs]);
+  }, [authenticateSession, clientDevice, sendWs, syncFromServer]);
 
-  // Request history whenever Master switches selected branch
+  // Request history whenever Master switches selected branch (both WS and HTTP)
   useEffect(() => {
     if (!selectedBranchKey || !chatSession) return;
     sendWs({ type: 'chat:history:get', branchKey: selectedBranchKey });
+    void syncFromServer(selectedBranchKey);
     setUnreadByBranch((prev) => {
       if (!prev[selectedBranchKey]) return prev;
       const next = { ...prev };
       delete next[selectedBranchKey];
       return next;
     });
-  }, [selectedBranchKey, chatSession, sendWs]);
+  }, [selectedBranchKey, chatSession, sendWs, syncFromServer]);
 
   // Clear unread for currently viewed branch when opening chat
   useEffect(() => {
@@ -481,7 +757,8 @@ export const PortalRealtimeWidget: React.FC = () => {
             senderLabel: m.senderLabel,
             text: m.text,
             createdAtMs: m.createdAtMs,
-          }))
+          })),
+          true
         );
       },
       (err) => setFbStatusError(err)
@@ -503,7 +780,7 @@ export const PortalRealtimeWidget: React.FC = () => {
     }
   }, [totalUnread]);
 
-  const handleManualPasswordSubmit = (e: React.FormEvent) => {
+  const handleManualPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = passwordInput.trim();
     if (!trimmed) {
@@ -511,20 +788,17 @@ export const PortalRealtimeWidget: React.FC = () => {
       return;
     }
     setAuthError(null);
-    activePasswordRef.current = trimmed;
-    pendingPasswordRef.current = trimmed;
-    if (!sendWs({ type: 'chat:auth', password: trimmed })) {
-      setAuthError('Connecting to live server... please try again in a second.');
-    } else {
+    const ok = await authenticateSession(trimmed, true);
+    if (ok) {
       setPasswordInput('');
     }
   };
 
-  const handleSendMessage = (e: React.FormEvent) => {
+  const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     setChatError(null);
     const trimmed = messageInput.trim();
-    if (!trimmed || !chatSession) return;
+    if (!trimmed || !chatSession || sendBusy) return;
     const targetBranchKey =
       chatSession.role === 'branch' ? chatSession.branchKey : selectedBranchKey;
     if (!targetBranchKey) {
@@ -538,15 +812,73 @@ export const PortalRealtimeWidget: React.FC = () => {
       chatSession.branchLabel ||
       targetBranchKey;
 
-    const sent = sendWs({
-      type: 'chat:send',
-      id: msgId,
-      branchKey: targetBranchKey,
-      text: trimmed,
-    });
+    setSendBusy(true);
+    let delivered = false;
 
-    if (!sent) {
-      setChatError('Reconnecting to live server... please retry.');
+    // Send over HTTP REST first so delivery works 100% even when WebSocket is blocked;
+    // the server automatically pushes the message over WebSocket to all connected peers too.
+    if (activePasswordRef.current) {
+      try {
+        const res = await fetch('/api/chat/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            password: activePasswordRef.current,
+            branchKey: targetBranchKey,
+            text: trimmed,
+            id: msgId,
+            deviceId: clientDevice.deviceId,
+            deviceType: clientDevice.deviceType,
+            browser: clientDevice.browser,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.success && data.message) {
+          delivered = true;
+          setHttpConnected(true);
+          const confirmed = data.message as ChatMessageItem;
+          mergeMessagesIdempotent(confirmed.branchKey, [confirmed], false);
+          prevThreadTimestampsRef.current[confirmed.branchKey] = Math.max(
+            prevThreadTimestampsRef.current[confirmed.branchKey] || 0,
+            confirmed.createdAtMs
+          );
+          setThreads((prev) =>
+            prev.map((t) =>
+              t.branchKey === confirmed.branchKey
+                ? {
+                    ...t,
+                    messageCount: t.messageCount + 1,
+                    lastMessage: confirmed.text,
+                    lastSenderRole: confirmed.senderRole,
+                    lastMessageAtMs: confirmed.createdAtMs,
+                  }
+                : t
+            )
+          );
+        } else if (data.error) {
+          setChatError(String(data.error));
+          setSendBusy(false);
+          return;
+        }
+      } catch {
+        setHttpConnected(false);
+      }
+    }
+
+    // Fallback to direct WebSocket send if HTTP failed transiently
+    if (!delivered) {
+      delivered = sendWs({
+        type: 'chat:send',
+        id: msgId,
+        branchKey: targetBranchKey,
+        text: trimmed,
+      });
+    }
+
+    setSendBusy(false);
+
+    if (!delivered) {
+      setChatError('Unable to reach live server. Please check connection and retry.');
       return;
     }
 
@@ -759,7 +1091,7 @@ export const PortalRealtimeWidget: React.FC = () => {
         >
           <span
             className="prt-pulse-dot"
-            style={{ background: wsConnected ? '#10b981' : '#f59e0b' }}
+            style={{ background: isLiveConnected ? '#10b981' : '#f59e0b' }}
           />
           <Users size={14} />
           <span>
@@ -934,10 +1266,10 @@ export const PortalRealtimeWidget: React.FC = () => {
                       fontSize: '0.66rem',
                       padding: '2px 7px',
                       borderRadius: '999px',
-                      background: wsConnected ? 'rgba(16,185,129,0.28)' : 'rgba(245,158,11,0.3)',
+                      background: isLiveConnected ? 'rgba(16,185,129,0.28)' : 'rgba(245,158,11,0.3)',
                     }}
                   >
-                    {wsConnected ? <Wifi size={11} /> : <WifiOff size={11} />}
+                    {isLiveConnected ? <Wifi size={11} /> : <WifiOff size={11} />}
                     {presence.liveDeviceCount} Live
                   </span>
                 </div>
@@ -1161,6 +1493,7 @@ export const PortalRealtimeWidget: React.FC = () => {
                   )}
                   <button
                     type="submit"
+                    disabled={authBusy}
                     style={{
                       flex: 2,
                       padding: '10px 16px',
@@ -1170,10 +1503,11 @@ export const PortalRealtimeWidget: React.FC = () => {
                       color: '#ffffff',
                       fontWeight: 800,
                       fontSize: '0.84rem',
-                      cursor: 'pointer',
+                      cursor: authBusy ? 'wait' : 'pointer',
+                      opacity: authBusy ? 0.72 : 1,
                     }}
                   >
-                    Connect to Live Chat
+                    {authBusy ? 'Connecting...' : 'Connect to Live Chat'}
                   </button>
                 </div>
               </form>
@@ -1388,7 +1722,7 @@ export const PortalRealtimeWidget: React.FC = () => {
                     />
                     <button
                       type="submit"
-                      disabled={!selectedThread || !messageInput.trim()}
+                      disabled={!selectedThread || !messageInput.trim() || sendBusy}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -1400,12 +1734,12 @@ export const PortalRealtimeWidget: React.FC = () => {
                         color: '#ffffff',
                         fontWeight: 800,
                         fontSize: '0.8rem',
-                        cursor: 'pointer',
-                        opacity: !selectedThread || !messageInput.trim() ? 0.55 : 1,
+                        cursor: sendBusy ? 'wait' : 'pointer',
+                        opacity: !selectedThread || !messageInput.trim() || sendBusy ? 0.55 : 1,
                       }}
                     >
                       <Send size={14} />
-                      Send
+                      {sendBusy ? 'Sending' : 'Send'}
                     </button>
                   </form>
                 </div>
@@ -1503,7 +1837,7 @@ export const PortalRealtimeWidget: React.FC = () => {
                   />
                   <button
                     type="submit"
-                    disabled={!messageInput.trim()}
+                    disabled={!messageInput.trim() || sendBusy}
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -1515,12 +1849,12 @@ export const PortalRealtimeWidget: React.FC = () => {
                       color: '#ffffff',
                       fontWeight: 800,
                       fontSize: '0.8rem',
-                      cursor: 'pointer',
-                      opacity: !messageInput.trim() ? 0.55 : 1,
+                      cursor: sendBusy ? 'wait' : 'pointer',
+                      opacity: !messageInput.trim() || sendBusy ? 0.55 : 1,
                     }}
                   >
                     <Send size={14} />
-                    Send
+                    {sendBusy ? 'Sending' : 'Send'}
                   </button>
                 </form>
               </div>

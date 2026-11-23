@@ -61,6 +61,7 @@ export interface FirestoreChatMessage {
   senderRole: 'master' | 'branch';
   senderLabel: string;
   senderUid: string;
+  threadOwnerUid: string;
   text: string;
   createdAtMs: number;
 }
@@ -211,6 +212,7 @@ export async function persistChatMessageToFirestore(params: {
 
   const threadPath = `chat_threads/${safeBranchKey}`;
   const threadRef = doc(db, 'chat_threads', safeBranchKey);
+  let threadOwnerUid = user.uid;
 
   try {
     const existing = await getDoc(threadRef);
@@ -226,6 +228,10 @@ export async function persistChatMessageToFirestore(params: {
         updatedAt: serverTimestamp(),
       });
     } else {
+      const existingOwner = existing.data()?.ownerUid;
+      if (typeof existingOwner === 'string' && existingOwner.length > 0) {
+        threadOwnerUid = existingOwner;
+      }
       await updateDoc(threadRef, {
         lastMessage: safeText,
         lastSenderRole: params.senderRole,
@@ -246,6 +252,7 @@ export async function persistChatMessageToFirestore(params: {
       senderRole: params.senderRole,
       senderLabel: safeSenderLabel,
       senderUid: user.uid,
+      threadOwnerUid,
       text: safeText,
       createdAt: serverTimestamp(),
     });
@@ -350,7 +357,7 @@ export function subscribeFirestoreMessages(
     ? query(collection(db, 'chat_threads', safeKey, 'messages'), orderBy('createdAt', 'asc'), limit(200))
     : query(
         collection(db, 'chat_threads', safeKey, 'messages'),
-        where('senderUid', '==', user.uid),
+        where('threadOwnerUid', '==', user.uid),
         limit(200)
       );
 
@@ -366,6 +373,7 @@ export function subscribeFirestoreMessages(
           senderRole: data.senderRole === 'master' ? 'master' : 'branch',
           senderLabel: String(data.senderLabel || 'User'),
           senderUid: String(data.senderUid || ''),
+          threadOwnerUid: String(data.threadOwnerUid || data.senderUid || ''),
           text: String(data.text || ''),
           createdAtMs: toMs(data.createdAt),
         };

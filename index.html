@@ -7366,6 +7366,7 @@
         err.style.display = 'none';
         document.getElementById('mainLoginOverlay').style.display = 'none';
         if (typeof pauseLogin3dScene === 'function') pauseLogin3dScene();
+        window.__PORTAL_ACTIVE_CHAT_CREDENTIAL__ = pass;
         window.dispatchEvent(new CustomEvent('portal-auth-login', { detail: { password: pass } }));
 
         // Start fetching Google Sheets immediately in parallel with the post-login 3D transition
@@ -11970,6 +11971,7 @@
     }
 
     function logoutApp() {
+        window.__PORTAL_ACTIVE_CHAT_CREDENTIAL__ = null;
         window.dispatchEvent(new CustomEvent('portal-auth-logout'));
         loggedInUser = null;
         sessionStorage.removeItem('admin_credit_unlocked_ganjam');
