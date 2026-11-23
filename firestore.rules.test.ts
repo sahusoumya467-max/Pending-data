@@ -1,75 +1,19 @@
-export interface RuleTestCase {
-  id: string;
-  path: string;
-  operation: 'get' | 'list' | 'create' | 'update' | 'delete';
-  actor: 'anonymous' | 'unverified' | 'owner' | 'other_user' | 'admin';
-  expected: 'ALLOW' | 'DENY';
-  rationale: string;
-}
+/**
+ * Firestore Security Rules Test Specification (Dirty Dozen Adversarial Suite)
+ * Verifies live_devices, users, admins, and default-deny invariants.
+ */
 
-export const FIRESTORE_RULE_TEST_MATRIX: RuleTestCase[] = [
-  {
-    id: 'anon-denied-threads',
-    path: '/chat_threads/aska',
-    operation: 'get',
-    actor: 'anonymous',
-    expected: 'DENY',
-    rationale: 'Unauthenticated clients cannot read chat threads.',
-  },
-  {
-    id: 'owner-create-own-thread',
-    path: '/chat_threads/aska',
-    operation: 'create',
-    actor: 'owner',
-    expected: 'ALLOW',
-    rationale: 'Verified user can initialize a branch thread bound to own ownerUid and request.time.',
-  },
-  {
-    id: 'other-user-denied-message-create',
-    path: '/chat_threads/aska/messages/msg_1',
-    operation: 'create',
-    actor: 'other_user',
-    expected: 'DENY',
-    rationale: 'Master Gate parent get() blocks non-owner non-admin users from posting to another thread.',
-  },
-  {
-    id: 'admin-list-all-threads',
-    path: '/chat_threads',
-    operation: 'list',
-    actor: 'admin',
-    expected: 'ALLOW',
-    rationale: 'Verified admin (Master) can list all branch chat threads.',
-  },
-  {
-    id: 'owner-heartbeat-live-device',
-    path: '/live_devices/dev_123',
-    operation: 'update',
-    actor: 'owner',
-    expected: 'ALLOW',
-    rationale: 'Authenticated owner can update status, role, branchLabel, and lastSeenAt.',
-  },
-  {
-    id: 'other-user-denied-live-device',
-    path: '/live_devices/dev_123',
-    operation: 'get',
-    actor: 'other_user',
-    expected: 'DENY',
-    rationale: 'Non-admin users cannot read another user live device record.',
-  },
-  {
-    id: 'owner-denied-admin-escalation',
-    path: '/users/u1',
-    operation: 'create',
-    actor: 'owner',
-    expected: 'DENY',
-    rationale: 'Self-registered users cannot set role to admin.',
-  },
-  {
-    id: 'catchall-default-deny',
-    path: '/unmatched/doc1',
-    operation: 'get',
-    actor: 'admin',
-    expected: 'DENY',
-    rationale: 'Unmatched paths are unconditionally denied.',
-  },
-];
+export const DIRTY_DOZEN_CASES = [
+  { id: 1, name: 'Shadow field injection on live_devices create', path: 'live_devices/dev_123456', expected: 'PERMISSION_DENIED' },
+  { id: 2, name: 'Invalid/poisoned deviceId path variable', path: 'live_devices/bad..id', expected: 'PERMISSION_DENIED' },
+  { id: 3, name: 'Client-forged openedAt timestamp', path: 'live_devices/dev_123456', expected: 'PERMISSION_DENIED' },
+  { id: 4, name: 'Initial status set to offline on create', path: 'live_devices/dev_123456', expected: 'PERMISSION_DENIED' },
+  { id: 5, name: 'Mutating immutable pageHost/browser on update', path: 'live_devices/dev_123456', expected: 'PERMISSION_DENIED' },
+  { id: 6, name: 'Resurrecting terminal offline live_device', path: 'live_devices/dev_123456', expected: 'PERMISSION_DENIED' },
+  { id: 7, name: 'Unbounded live_devices list query without status==online', path: 'live_devices', expected: 'PERMISSION_DENIED' },
+  { id: 8, name: 'Non-admin delete on live_devices', path: 'live_devices/dev_123456', expected: 'PERMISSION_DENIED' },
+  { id: 9, name: 'Unverified email spoofing admin access', path: 'users/other_uid', expected: 'PERMISSION_DENIED' },
+  { id: 10, name: 'Cross-user PII read on /users/{otherUid}', path: 'users/other_uid', expected: 'PERMISSION_DENIED' },
+  { id: 11, name: 'Self-assigned admin role on /users/{uid}', path: 'users/self_uid', expected: 'PERMISSION_DENIED' },
+  { id: 12, name: 'Access to removed /chat_threads collection', path: 'chat_threads/aska', expected: 'PERMISSION_DENIED' },
+] as const;

@@ -1,26 +1,30 @@
-# Firestore Security Specification (Chat & Live Device Presence)
+# Firestore Security Specification
 
-## 1. Access Control Model
-- **Default Deny**: Global catch-all denies all unmatched paths (`match /{document=**} { allow read, write: if false; }`).
-- **Verified Authentication**: All client reads and writes require verified Google Auth (`request.auth != null && request.auth.token.email_verified == true`).
-- **Admin Bootstrap**: `sahusoumya467@gmail.com` (verified email) or an existing `/admins/$(request.auth.uid)` marker grants Master/Admin Firestore access across all branch threads and live devices.
-- **Collection Rules**:
-  - `/chat_threads/{branchKey}`: Thread owner (`resource.data.ownerUid == request.auth.uid`) or Admin can `get`, `list`, and `update` preview fields (`lastMessage`, `lastSenderRole`, `lastSenderLabel`, `updatedAt`). Authenticated users can create a thread bound to their own `ownerUid`.
-  - `/chat_threads/{branchKey}/messages/{messageId}`: Master Gate (`get()` on parent `/chat_threads/$(branchKey)`) verifies the caller is either the parent thread's `ownerUid` or an Admin before allowing `get`/`create`. List queries enforce `resource.data.senderUid == request.auth.uid || isAdmin()` without O(n) `get()` lookups.
-  - `/live_devices/{deviceId}`: Device owner (`resource.data.uid == request.auth.uid`) or Admin can read, list, create, and update heartbeat/status fields (`role`, `branchLabel`, `status`, `lastSeenAt`).
-  - `/users/{userId}`: Strict PII isolation (`isOwner(userId) || isAdmin()`), self-registration forced to `role == 'viewer'`.
-  - `/admins/{userId}`: Client writes strictly `false`.
+## Collections & Data Invariants
+1. **`/live_devices/{deviceId}`**:
+   - Anonymous, non-PII live device presence for visitors viewing the portal (including static GitHub Pages `https://sahusoumya467-max.github.io/Pending-data/` and preview links).
+   - Every document must match `isValidId(deviceId)` (`^[a-zA-Z0-9_-]+$`, 6–128 chars) and `isValidLiveDevice(data)` with strict allowlisted keys (`deviceId`, `role`, `branchLabel`, `deviceType`, `browser`, `pageHost`, `status`, `openedAt`, `lastSeenAt`).
+   - `openedAt` and `lastSeenAt` must equal server `request.time` on creation; `openedAt`, `deviceId`, `deviceType`, `browser`, and `pageHost` are immutable on update.
+   - Terminal state locking: once `status` transitions from `online` to `offline`, no further updates are permitted.
+   - List queries require `status == 'online'` and `limit <= 100` (or verified admin). Deletes are admin-only.
+2. **`/users/{userId}`**:
+   - Strictly PII-isolated (`isOwner(userId) || isAdmin()` with `email_verified == true`).
+   - Role escalation blocked on create (`role == 'viewer'`) and owner update (`role == resource.data.role`).
+3. **`/admins/{userId}`**:
+   - Read restricted to owner or admin; client writes strictly forbidden (`allow write: if false`).
+4. **Global Default-Deny**:
+   - `match /{document=**} { allow read, write: if false; }` denies all other collections (including removed chat collections).
 
-## 2. Dirty Dozen Invariants
-1. Unauthenticated access to any path is denied.
-2. Unverified email accounts are denied.
-3. Invalid IDs (`branchKey`, `messageId`, `deviceId`, `userId`) are rejected by `isValidId()` / `isValidBranchKey()`.
-4. Shadow/extra fields are rejected by `keys().hasOnly(...)`.
-5. Missing required fields are rejected by `keys().hasAll(...)`.
-6. Spoofing `ownerUid`, `senderUid`, or `uid` to another user is rejected.
-7. Oversized messages (> 1000 chars) or labels (> 80 chars) are rejected.
-8. Mutating immutable fields (`createdAt`, `openedAt`, `ownerUid`, `uid`, `branchKey`) on update is rejected.
-9. Backdated/forged timestamps are rejected via `request.time` equality.
-10. Privilege escalation (`role: 'admin'` on `/users` or writing `/admins`) is rejected.
-11. Cross-user `list` queries on `/chat_threads`, `/messages`, `/live_devices`, or `/users` by non-admins are rejected.
-12. Creating a message in a thread owned by another user (unless Admin) is rejected by the Master Gate parent `get()` check.
+## Dirty Dozen Adversarial Payloads (All Must Fail with PERMISSION_DENIED)
+1. Shadow field injection (`isAdmin: true`) on `/live_devices/{deviceId}` create.
+2. Oversized `deviceId` (>128 chars) or invalid characters (`../evil`) on `/live_devices/{deviceId}`.
+3. Spoofed client timestamp (`openedAt: Timestamp.fromMillis(0)`) on `/live_devices/{deviceId}` create.
+4. Creating a live device with `status: 'offline'` instead of `'online'`.
+5. Mutating immutable `pageHost` or `deviceType` during `/live_devices/{deviceId}` update.
+6. Updating a terminal `offline` live device back to `online`.
+7. Unbounded `list` query on `/live_devices` without `status == 'online'` or with `limit > 100`.
+8. Non-admin `delete` on `/live_devices/{deviceId}`.
+9. Unverified admin email spoof (`email: 'sahusoumya467@gmail.com'`, `email_verified: false`).
+10. Cross-user PII read (`get /users/{otherUid}`) by non-admin.
+11. Self-assigned admin role (`role: 'admin'`) on `/users/{uid}` create or owner update.
+12. Read/write to removed `/chat_threads/{branchKey}` collection (caught by global default-deny).

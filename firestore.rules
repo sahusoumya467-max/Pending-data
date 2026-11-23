@@ -2,6 +2,11 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
     // ===============================================================
     // Helper Functions
     // ===============================================================
@@ -24,116 +29,51 @@ service cloud.firestore {
 
     function isValidId(id) {
       return id is string &&
-        id.size() >= 1 &&
+        id.size() >= 6 &&
         id.size() <= 128 &&
         id.matches('^[a-zA-Z0-9_-]+$');
     }
 
-    function isValidBranchKey(key) {
-      return key is string &&
-        key.size() >= 1 &&
-        key.size() <= 64 &&
-        key.matches('^[a-z0-9_-]+$');
+    function isValidUserId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_-]+$');
     }
 
     function isValidString(val, minLen, maxLen) {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
-    function isValidChatThread(data) {
-      return data.keys().hasAll([
-          'branchKey',
-          'branchLabel',
-          'ownerUid',
-          'lastMessage',
-          'lastSenderRole',
-          'lastSenderLabel',
-          'createdAt',
-          'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'branchKey',
-          'branchLabel',
-          'ownerUid',
-          'lastMessage',
-          'lastSenderRole',
-          'lastSenderLabel',
-          'createdAt',
-          'updatedAt'
-        ]) &&
-        isValidBranchKey(data.branchKey) &&
-        isValidString(data.branchLabel, 1, 80) &&
-        isValidString(data.ownerUid, 1, 128) &&
-        isValidString(data.lastMessage, 0, 1000) &&
-        data.lastSenderRole in ['master', 'branch'] &&
-        isValidString(data.lastSenderLabel, 1, 80) &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidChatMessage(data) {
-      return data.keys().hasAll([
-          'id',
-          'branchKey',
-          'branchLabel',
-          'senderRole',
-          'senderLabel',
-          'senderUid',
-          'threadOwnerUid',
-          'text',
-          'createdAt'
-        ]) &&
-        data.keys().hasOnly([
-          'id',
-          'branchKey',
-          'branchLabel',
-          'senderRole',
-          'senderLabel',
-          'senderUid',
-          'threadOwnerUid',
-          'text',
-          'createdAt'
-        ]) &&
-        isValidId(data.id) &&
-        isValidBranchKey(data.branchKey) &&
-        isValidString(data.branchLabel, 1, 80) &&
-        data.senderRole in ['master', 'branch'] &&
-        isValidString(data.senderLabel, 1, 80) &&
-        isValidString(data.senderUid, 1, 128) &&
-        isValidString(data.threadOwnerUid, 1, 128) &&
-        isValidString(data.text, 1, 1000) &&
-        data.createdAt is timestamp;
-    }
-
     function isValidLiveDevice(data) {
       return data.keys().hasAll([
           'deviceId',
-          'uid',
           'role',
           'branchLabel',
           'deviceType',
           'browser',
+          'pageHost',
           'status',
           'openedAt',
           'lastSeenAt'
         ]) &&
         data.keys().hasOnly([
           'deviceId',
-          'uid',
           'role',
           'branchLabel',
           'deviceType',
           'browser',
+          'pageHost',
           'status',
           'openedAt',
           'lastSeenAt'
         ]) &&
         isValidId(data.deviceId) &&
-        isValidString(data.uid, 1, 128) &&
         data.role in ['master', 'branch', 'guest'] &&
         isValidString(data.branchLabel, 1, 80) &&
         data.deviceType in ['mobile', 'tablet', 'desktop'] &&
         isValidString(data.browser, 1, 64) &&
+        isValidString(data.pageHost, 1, 120) &&
         data.status in ['online', 'offline'] &&
         data.openedAt is timestamp &&
         data.lastSeenAt is timestamp;
@@ -168,98 +108,27 @@ service cloud.firestore {
     // Collections
     // ===============================================================
 
-    match /chat_threads/{branchKey} {
-      allow get: if isSignedIn() &&
-        isValidBranchKey(branchKey) &&
-        (resource.data.ownerUid == request.auth.uid || isAdmin());
-
-      allow list: if isSignedIn() &&
-        (resource.data.ownerUid == request.auth.uid || isAdmin());
-
-      allow create: if isSignedIn() &&
-        isValidBranchKey(branchKey) &&
-        isValidChatThread(request.resource.data) &&
-        request.resource.data.branchKey == branchKey &&
-        request.resource.data.ownerUid == request.auth.uid &&
-        request.resource.data.createdAt == request.time &&
-        request.resource.data.updatedAt == request.time;
-
-      allow update: if isSignedIn() &&
-        isValidBranchKey(branchKey) &&
-        (resource.data.ownerUid == request.auth.uid || isAdmin()) &&
-        isValidChatThread(request.resource.data) &&
-        request.resource.data.branchKey == resource.data.branchKey &&
-        request.resource.data.ownerUid == resource.data.ownerUid &&
-        request.resource.data.createdAt == resource.data.createdAt &&
-        request.resource.data.updatedAt == request.time &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'lastMessage',
-          'lastSenderRole',
-          'lastSenderLabel',
-          'updatedAt'
-        ]);
-
-      allow delete: if isAdmin() && isValidBranchKey(branchKey);
-
-      match /messages/{messageId} {
-        allow get: if isSignedIn() &&
-          isValidBranchKey(branchKey) &&
-          isValidId(messageId) &&
-          (
-            isAdmin() ||
-            get(/databases/$(database)/documents/chat_threads/$(branchKey)).data.ownerUid == request.auth.uid
-          );
-
-        allow list: if isSignedIn() &&
-          isValidBranchKey(branchKey) &&
-          (
-            resource.data.threadOwnerUid == request.auth.uid ||
-            resource.data.senderUid == request.auth.uid ||
-            isAdmin()
-          );
-
-        allow create: if isSignedIn() &&
-          isValidBranchKey(branchKey) &&
-          isValidId(messageId) &&
-          isValidChatMessage(request.resource.data) &&
-          request.resource.data.id == messageId &&
-          request.resource.data.branchKey == branchKey &&
-          request.resource.data.senderUid == request.auth.uid &&
-          request.resource.data.threadOwnerUid == get(/databases/$(database)/documents/chat_threads/$(branchKey)).data.ownerUid &&
-          request.resource.data.createdAt == request.time &&
-          (
-            isAdmin() ||
-            get(/databases/$(database)/documents/chat_threads/$(branchKey)).data.ownerUid == request.auth.uid
-          );
-
-        allow update: if false;
-        allow delete: if isAdmin() && isValidBranchKey(branchKey) && isValidId(messageId);
-      }
-    }
-
+    // Real-time live open device presence (no PII stored; works on static GitHub Pages)
     match /live_devices/{deviceId} {
-      allow get: if isSignedIn() &&
-        isValidId(deviceId) &&
-        (resource.data.uid == request.auth.uid || isAdmin());
+      allow get: if isValidId(deviceId) && isAdmin();
 
-      allow list: if isSignedIn() &&
-        (resource.data.uid == request.auth.uid || isAdmin());
+      allow list: if (resource.data.status == 'online' && request.query.limit <= 100) ||
+        isAdmin();
 
-      allow create: if isSignedIn() &&
-        isValidId(deviceId) &&
+      allow create: if isValidId(deviceId) &&
         isValidLiveDevice(request.resource.data) &&
         request.resource.data.deviceId == deviceId &&
-        request.resource.data.uid == request.auth.uid &&
         request.resource.data.status == 'online' &&
         request.resource.data.openedAt == request.time &&
         request.resource.data.lastSeenAt == request.time;
 
-      allow update: if isSignedIn() &&
-        isValidId(deviceId) &&
-        (resource.data.uid == request.auth.uid || isAdmin()) &&
+      allow update: if isValidId(deviceId) &&
         isValidLiveDevice(request.resource.data) &&
+        resource.data.status == 'online' &&
         request.resource.data.deviceId == resource.data.deviceId &&
-        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.deviceType == resource.data.deviceType &&
+        request.resource.data.browser == resource.data.browser &&
+        request.resource.data.pageHost == resource.data.pageHost &&
         request.resource.data.openedAt == resource.data.openedAt &&
         request.resource.data.lastSeenAt == request.time &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -273,10 +142,10 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow get: if isValidUserId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
 
-      allow create: if isValidId(userId) &&
+      allow create: if isValidUserId(userId) &&
         isOwner(userId) &&
         isValidUserProfile(request.resource.data) &&
         request.resource.data.uid == request.auth.uid &&
@@ -285,7 +154,7 @@ service cloud.firestore {
         request.resource.data.createdAt == request.time &&
         request.resource.data.updatedAt == request.time;
 
-      allow update: if isValidId(userId) &&
+      allow update: if isValidUserId(userId) &&
         (isOwner(userId) || isAdmin()) &&
         isValidUserProfile(request.resource.data) &&
         request.resource.data.uid == resource.data.uid &&
@@ -307,18 +176,13 @@ service cloud.firestore {
             ]))
         );
 
-      allow delete: if isAdmin() && isValidId(userId);
+      allow delete: if isAdmin() && isValidUserId(userId);
     }
 
     match /admins/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow get: if isValidUserId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
       allow write: if false;
-    }
-
-    // Global default-deny catch-all
-    match /{document=**} {
-      allow read, write: if false;
     }
   }
 }

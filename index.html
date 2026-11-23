@@ -5363,11 +5363,6 @@
                     <i class="fa-solid fa-signal" style="color: #10b981;"></i>
                     <span class="action-btn-label">Live: <strong id="topbarLiveDeviceCountValue">1</strong></span>
                 </button>
-                <button class="topbar-action-btn" onclick="window.dispatchEvent(new CustomEvent('portal-open-chat'))" id="topbarChatBtn" title="Open Branch ↔ Master Live Chat" style="position: relative;">
-                    <i class="fa-solid fa-comments" style="color: #0f766e;"></i>
-                    <span class="action-btn-label">Chat</span>
-                    <span id="topbarChatUnreadBadge" style="display: none; position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 0.65rem; font-weight: 800; align-items: center; justify-content: center;"></span>
-                </button>
                 <button class="topbar-action-btn" onclick="toggleDarkMode()" id="darkModeBtn" title="Toggle Light/Dark Theme">
                     <i class="fa-solid fa-moon"></i>
                 </button>
@@ -7366,8 +7361,9 @@
         err.style.display = 'none';
         document.getElementById('mainLoginOverlay').style.display = 'none';
         if (typeof pauseLogin3dScene === 'function') pauseLogin3dScene();
-        window.__PORTAL_ACTIVE_CHAT_CREDENTIAL__ = pass;
-        window.dispatchEvent(new CustomEvent('portal-auth-login', { detail: { password: pass } }));
+        const activeRoleInfo = { role: loggedInUser === 'MASTER' ? 'master' : 'branch', label: loggedInUser };
+        window.__PORTAL_ACTIVE_USER__ = activeRoleInfo;
+        window.dispatchEvent(new CustomEvent('portal-auth-login', { detail: activeRoleInfo }));
 
         // Start fetching Google Sheets immediately in parallel with the post-login 3D transition
         const perms = getAdminFeaturePermissions();
@@ -11971,7 +11967,7 @@
     }
 
     function logoutApp() {
-        window.__PORTAL_ACTIVE_CHAT_CREDENTIAL__ = null;
+        window.__PORTAL_ACTIVE_USER__ = null;
         window.dispatchEvent(new CustomEvent('portal-auth-logout'));
         loggedInUser = null;
         sessionStorage.removeItem('admin_credit_unlocked_ganjam');
@@ -12006,6 +12002,350 @@
     }
 
 </script>
-<script type="module" src="/src/main.tsx"></script>
+<script id="portalLiveModuleScript" type="module" src="/src/main.tsx"></script>
+<script>
+(function () {
+    var fallbackBooted = false;
+    function bootStandaloneLiveDevices() {
+        if (fallbackBooted || window.__LIVE_DEVICES_WIDGET_MOUNTED__) return;
+        fallbackBooted = true;
+
+        var LIVE_TTL_MS = 60000;
+        var HEARTBEAT_MS = 18000;
+        var DEFAULT_FB_CONFIG = {
+            projectId: "formal-hawk-vbcxw",
+            appId: "1:530751967088:web:b2b9f9b2135c114955c9b5",
+            apiKey: "AIzaSyAY7QTTJZu5cqNW_JcD78KgWQZ7onibx4g",
+            authDomain: "formal-hawk-vbcxw.firebaseapp.com",
+            firestoreDatabaseId: "ai-studio-pendingcreditdat-0f97cc75-af61-4143-9019-bc8690138731",
+            storageBucket: "formal-hawk-vbcxw.firebasestorage.app",
+            messagingSenderId: "530751967088"
+        };
+
+        var ua = navigator.userAgent || "";
+        var w = window.innerWidth;
+        var deviceType = (/iPad|Tablet/i.test(ua) || (w >= 600 && w <= 1024 && /Android/i.test(ua)))
+            ? "tablet"
+            : ((/Mobi|Android|iPhone|iPod/i.test(ua) || w < 768) ? "mobile" : "desktop");
+        var browser = /Edg\//i.test(ua) ? "Edge"
+            : /Chrome\//i.test(ua) ? "Chrome"
+            : /Safari\//i.test(ua) ? "Safari"
+            : /Firefox\//i.test(ua) ? "Firefox" : "Browser";
+        var pageHost = (window.location.hostname || "webpage").slice(0, 120);
+        var deviceId = "dev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
+
+        var currentRole = (window.__PORTAL_ACTIVE_USER__ && window.__PORTAL_ACTIVE_USER__.role) || "guest";
+        var currentLabel = (window.__PORTAL_ACTIVE_USER__ && window.__PORTAL_ACTIVE_USER__.label) || "Login Screen";
+        var popoverOpen = false;
+        var connected = false;
+        var rawDevices = [];
+
+        function formatTime(ms) {
+            try { return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+            catch (e) { return "--:--"; }
+        }
+        function formatHost(h) {
+            var low = String(h || "").toLowerCase();
+            if (low.indexOf("github.io") !== -1) return "GitHub Link";
+            if (low.indexOf("run.app") !== -1) return "Live Link";
+            if (low === "localhost" || low === "127.0.0.1") return "Local";
+            return h || "Web Link";
+        }
+        function toMs(val) {
+            if (!val) return Date.now();
+            if (typeof val === "number") return val;
+            if (typeof val.toMillis === "function") return val.toMillis();
+            return Date.now();
+        }
+
+        // Inject lightweight scoped styles
+        var style = document.createElement("style");
+        style.textContent =
+            ".ldw-gh-pill{position:fixed;bottom:18px;left:18px;z-index:145000;display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;border:1px solid rgba(16,185,129,.45);background:rgba(15,29,27,.92);color:#ecfdf5;font:800 0.78rem 'Plus Jakarta Sans',sans-serif;cursor:pointer;box-shadow:0 10px 26px rgba(0,0,0,.28);backdrop-filter:blur(8px);}" +
+            ".ldw-gh-dot{width:9px;height:9px;border-radius:50%;background:#10b981;box-shadow:0 0 0 4px rgba(16,185,129,.28);flex-shrink:0;}" +
+            ".ldw-gh-pop{position:fixed;bottom:66px;left:18px;z-index:146000;width:340px;max-width:calc(100vw - 24px);background:#fff;color:#0f172a;border-radius:16px;border:1px solid #d7e4df;box-shadow:0 18px 46px rgba(0,0,0,.26);overflow:hidden;font-family:'Plus Jakarta Sans',sans-serif;display:none;}" +
+            "@media(max-width:680px){.ldw-gh-pill{bottom:12px;left:12px;padding:8px 12px;font-size:.73rem;}.ldw-gh-pop{left:12px;right:12px;bottom:58px;width:auto;}}";
+        document.head.appendChild(style);
+
+        var pill = document.createElement("button");
+        pill.type = "button";
+        pill.className = "ldw-gh-pill";
+        pill.title = "Live devices currently viewing this link";
+        var dotEl = document.createElement("span");
+        dotEl.className = "ldw-gh-dot";
+        var pillText = document.createElement("span");
+        pillText.textContent = "Live Open: 1 Device";
+        pill.appendChild(dotEl);
+        pill.appendChild(pillText);
+        document.body.appendChild(pill);
+
+        var pop = document.createElement("div");
+        pop.className = "ldw-gh-pop";
+        pop.setAttribute("role", "dialog");
+        pop.setAttribute("aria-label", "Live open devices");
+
+        var head = document.createElement("div");
+        head.style.cssText = "padding:12px 14px;background:linear-gradient(135deg,#0f766e,#065f46);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;";
+        var headLeft = document.createElement("div");
+        var headTitle = document.createElement("div");
+        headTitle.style.cssText = "font-size:0.86rem;font-weight:800;";
+        headTitle.textContent = "Live Link Open Right Now";
+        var headSub = document.createElement("div");
+        headSub.style.cssText = "font-size:0.7rem;opacity:0.9;margin-top:2px;";
+        headSub.textContent = "1 active device (Real-Time Cloud)";
+        headLeft.appendChild(headTitle);
+        headLeft.appendChild(headSub);
+
+        var closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.textContent = "✕";
+        closeBtn.style.cssText = "border:none;background:rgba(255,255,255,.16);color:#fff;width:28px;height:28px;border-radius:8px;cursor:pointer;font-weight:800;";
+        closeBtn.addEventListener("click", function () { popoverOpen = false; pop.style.display = "none"; });
+        head.appendChild(headLeft);
+        head.appendChild(closeBtn);
+        pop.appendChild(head);
+
+        var body = document.createElement("div");
+        body.style.cssText = "padding:12px;";
+        var statsGrid = document.createElement("div");
+        statsGrid.style.cssText = "display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;";
+        function makeStatCard(bg, border, numColor, lblColor, lbl) {
+            var card = document.createElement("div");
+            card.style.cssText = "background:" + bg + ";border:1px solid " + border + ";border-radius:10px;padding:8px;text-align:center;";
+            var n = document.createElement("div");
+            n.style.cssText = "font-size:1.1rem;font-weight:800;color:" + numColor + ";";
+            n.textContent = "0";
+            var l = document.createElement("div");
+            l.style.cssText = "font-size:0.67rem;font-weight:700;color:" + lblColor + ";";
+            l.textContent = lbl;
+            card.appendChild(n);
+            card.appendChild(l);
+            return { card: card, num: n };
+        }
+        var mStat = makeStatCard("#ecfdf5", "#a7f3d0", "#065f46", "#047857", "Master");
+        var bStat = makeStatCard("#f0fdfa", "#99f6e4", "#0f766e", "#0f766e", "Branches");
+        var gStat = makeStatCard("#f8fafc", "#e2e8f0", "#334155", "#64748b", "On Login");
+        statsGrid.appendChild(mStat.card);
+        statsGrid.appendChild(bStat.card);
+        statsGrid.appendChild(gStat.card);
+        body.appendChild(statsGrid);
+
+        var listTitle = document.createElement("div");
+        listTitle.style.cssText = "font-size:0.72rem;font-weight:800;color:#475569;margin-bottom:6px;text-transform:uppercase;";
+        listTitle.textContent = "Connected Devices (1)";
+        body.appendChild(listTitle);
+
+        var listWrap = document.createElement("div");
+        listWrap.style.cssText = "max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;";
+        body.appendChild(listWrap);
+        pop.appendChild(body);
+        document.body.appendChild(pop);
+
+        function togglePop() {
+            popoverOpen = !popoverOpen;
+            pop.style.display = popoverOpen ? "block" : "none";
+        }
+        pill.addEventListener("click", togglePop);
+        window.addEventListener("portal-toggle-live-devices", togglePop);
+
+        function renderDevices() {
+            var now = Date.now();
+            var fresh = rawDevices.filter(function (d) {
+                return d.status === "online" && (now - d.lastSeenAtMs) <= LIVE_TTL_MS;
+            }).sort(function (a, b) { return b.lastSeenAtMs - a.lastSeenAtMs; });
+
+            var hasMe = fresh.some(function (d) { return d.deviceId === deviceId; });
+            if (!hasMe) {
+                fresh.unshift({
+                    deviceId: deviceId,
+                    role: currentRole,
+                    branchLabel: currentLabel,
+                    deviceType: deviceType,
+                    browser: browser,
+                    pageHost: pageHost,
+                    status: "online",
+                    openedAtMs: now,
+                    lastSeenAtMs: now
+                });
+            }
+
+            var mc = 0, bc = 0, gc = 0;
+            fresh.forEach(function (d) {
+                if (d.role === "master") mc++;
+                else if (d.role === "branch") bc++;
+                else gc++;
+            });
+
+            dotEl.style.background = connected ? "#10b981" : "#f59e0b";
+            pillText.textContent = "Live Open: " + fresh.length + (fresh.length === 1 ? " Device" : " Devices");
+            headSub.textContent = fresh.length + (fresh.length === 1 ? " active device" : " active devices") + " (Real-Time Cloud)";
+            mStat.num.textContent = String(mc);
+            bStat.num.textContent = String(bc);
+            gStat.num.textContent = String(gc);
+            listTitle.textContent = "Connected Devices (" + fresh.length + ")";
+
+            var topBadge = document.getElementById("topbarLiveDeviceCountValue");
+            if (topBadge) topBadge.textContent = String(fresh.length);
+
+            listWrap.textContent = "";
+            fresh.forEach(function (d) {
+                var isMe = d.deviceId === deviceId;
+                var row = document.createElement("div");
+                row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;font-size:0.74rem;background:" + (isMe ? "#ecfdf5" : "#f8fafc") + ";border:1px solid " + (isMe ? "#a7f3d0" : "#e2e8f0") + ";";
+
+                var left = document.createElement("div");
+                left.style.cssText = "display:flex;align-items:center;gap:7px;min-width:0;";
+                var dot = document.createElement("span");
+                dot.style.cssText = "width:7px;height:7px;border-radius:50%;flex-shrink:0;background:" + (d.role === "master" ? "#059669" : d.role === "branch" ? "#0284c7" : "#94a3b8") + ";";
+                var info = document.createElement("div");
+                info.style.cssText = "min-width:0;";
+                var name = document.createElement("div");
+                name.style.cssText = "font-weight:700;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+                name.textContent = d.branchLabel + (isMe ? " (This Device)" : "");
+                var sub = document.createElement("div");
+                sub.style.cssText = "font-size:0.65rem;color:#64748b;";
+                var devTag = d.deviceType === "mobile" ? "Mobile" : (d.deviceType === "tablet" ? "Tablet" : "Desktop");
+                sub.textContent = devTag + " · " + formatHost(d.pageHost) + " · " + d.browser;
+                info.appendChild(name);
+                info.appendChild(sub);
+                left.appendChild(dot);
+                left.appendChild(info);
+
+                var timeEl = document.createElement("span");
+                timeEl.style.cssText = "font-size:0.68rem;color:#64748b;flex-shrink:0;font-weight:600;";
+                timeEl.textContent = formatTime(d.openedAtMs);
+
+                row.appendChild(left);
+                row.appendChild(timeEl);
+                listWrap.appendChild(row);
+            });
+        }
+
+        renderDevices();
+        setInterval(renderDevices, 10000);
+
+        (async function connectFirestore() {
+            try {
+                var cfg = DEFAULT_FB_CONFIG;
+                try {
+                    var cfgRes = await fetch("./firebase-applet-config.json", { cache: "no-store" });
+                    if (cfgRes.ok) {
+                        var parsed = await cfgRes.json();
+                        if (parsed && parsed.projectId && parsed.firestoreDatabaseId) cfg = parsed;
+                    }
+                } catch (e) {}
+
+                var appUrl = "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+                var fsUrl = "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+                var mods = await Promise.all([import(appUrl), import(fsUrl)]);
+                var fbApp = mods[0].getApps().length > 0 ? mods[0].getApp() : mods[0].initializeApp(cfg);
+                var db = mods[1].getFirestore(fbApp, cfg.firestoreDatabaseId);
+                var docRef = mods[1].doc(db, "live_devices", deviceId);
+                var registered = false;
+
+                async function registerDoc() {
+                    await mods[1].setDoc(docRef, {
+                        deviceId: deviceId,
+                        role: currentRole,
+                        branchLabel: String(currentLabel || "Login Screen").slice(0, 80),
+                        deviceType: deviceType,
+                        browser: browser,
+                        pageHost: pageHost,
+                        status: "online",
+                        openedAt: mods[1].serverTimestamp(),
+                        lastSeenAt: mods[1].serverTimestamp()
+                    });
+                    registered = true;
+                    connected = true;
+                    renderDevices();
+                }
+
+                async function sendHeartbeat(statusVal) {
+                    if (!registered) {
+                        if (statusVal === "online") await registerDoc();
+                        return;
+                    }
+                    try {
+                        await mods[1].updateDoc(docRef, {
+                            role: currentRole,
+                            branchLabel: String(currentLabel || "Login Screen").slice(0, 80),
+                            status: statusVal,
+                            lastSeenAt: mods[1].serverTimestamp()
+                        });
+                        if (statusVal === "online") connected = true;
+                    } catch (e) {
+                        if (statusVal === "online") {
+                            registered = false;
+                            await registerDoc();
+                        }
+                    }
+                }
+
+                await registerDoc();
+
+                var q = mods[1].query(
+                    mods[1].collection(db, "live_devices"),
+                    mods[1].where("status", "==", "online"),
+                    mods[1].limit(100)
+                );
+                mods[1].onSnapshot(q, function (snap) {
+                    connected = true;
+                    rawDevices = snap.docs.map(function (d) {
+                        var data = d.data();
+                        return {
+                            deviceId: String(data.deviceId || d.id),
+                            role: (data.role === "master" || data.role === "branch") ? data.role : "guest",
+                            branchLabel: String(data.branchLabel || "Login Screen"),
+                            deviceType: (data.deviceType === "mobile" || data.deviceType === "tablet") ? data.deviceType : "desktop",
+                            browser: String(data.browser || "Browser"),
+                            pageHost: String(data.pageHost || "webpage"),
+                            status: data.status === "offline" ? "offline" : "online",
+                            openedAtMs: toMs(data.openedAt),
+                            lastSeenAtMs: toMs(data.lastSeenAt)
+                        };
+                    });
+                    renderDevices();
+                });
+
+                setInterval(function () {
+                    if (document.visibilityState !== "hidden") sendHeartbeat("online").catch(function () {});
+                }, HEARTBEAT_MS);
+
+                document.addEventListener("visibilitychange", function () {
+                    if (document.visibilityState === "visible") sendHeartbeat("online").catch(function () {});
+                });
+                window.addEventListener("pagehide", function () { sendHeartbeat("offline").catch(function () {}); });
+                window.addEventListener("beforeunload", function () { sendHeartbeat("offline").catch(function () {}); });
+                window.addEventListener("portal-auth-login", function (ev) {
+                    var det = ev && ev.detail;
+                    if (det && (det.role === "master" || det.role === "branch")) {
+                        currentRole = det.role;
+                        currentLabel = det.label || (det.role === "master" ? "MASTER" : "Branch");
+                        sendHeartbeat("online").catch(function () {});
+                        renderDevices();
+                    }
+                });
+                window.addEventListener("portal-auth-logout", function () {
+                    currentRole = "guest";
+                    currentLabel = "Login Screen";
+                    sendHeartbeat("online").catch(function () {});
+                    renderDevices();
+                });
+            } catch (err) {
+                connected = false;
+                renderDevices();
+            }
+        })();
+    }
+
+    var modScript = document.getElementById("portalLiveModuleScript");
+    if (modScript) {
+        modScript.addEventListener("error", bootStandaloneLiveDevices);
+    }
+    window.addEventListener("load", function () {
+        setTimeout(bootStandaloneLiveDevices, 1200);
+    });
+})();
+</script>
 </body>
 </html>
