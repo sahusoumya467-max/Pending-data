@@ -23,7 +23,9 @@ import {
     addBusinessDays,
     parseDateString,
     calculateSlaForecast,
-    getVisiblePendingColumnIndices
+    getVisiblePendingColumnIndices,
+    classifyTaggingStatus,
+    computeBranchTaggingSummary
 } from './dashboardLogic';
 
 test('authenticateUser: validates master password correctly', () => {
@@ -527,3 +529,42 @@ test('calculateEmiWithBankingCharges: defaults to double insurance when insuranc
     assert.equal(resSingle.insuranceType, 'single');
     assert.equal(resSingle.insuranceAmount, 750);
 });
+
+test('classifyTaggingStatus: accurately classifies tagged vs untagged values', () => {
+    assert.equal(classifyTaggingStatus('Tagged'), 'tagged');
+    assert.equal(classifyTaggingStatus('  tagged  '), 'tagged');
+    assert.equal(classifyTaggingStatus('Auto Tagged'), 'tagged');
+    assert.equal(classifyTaggingStatus('Untagged'), 'untagged');
+    assert.equal(classifyTaggingStatus('Not Tagged'), 'untagged');
+    assert.equal(classifyTaggingStatus(''), 'untagged');
+    assert.equal(classifyTaggingStatus(null), 'untagged');
+    assert.equal(classifyTaggingStatus(undefined), 'untagged');
+});
+
+test('computeBranchTaggingSummary: aggregates branch-wise tagged, untagged, totals, and percentages', () => {
+    const rows = [
+        ['Aska', 'Tagged'],
+        ['Aska', 'Tagged'],
+        ['Aska', 'Untagged'],
+        ['Odagaon', 'Tagged'],
+        ['Odagaon', ''],
+        ['Hinjilicut', 'Untagged']
+    ];
+    const summary = computeBranchTaggingSummary(rows, 0, 1);
+
+    assert.equal(summary.totals.tagged, 3);
+    assert.equal(summary.totals.untagged, 3);
+    assert.equal(summary.totals.total, 6);
+    assert.equal(summary.totals.taggedPct, 50);
+
+    assert.deepEqual(summary.branches, [
+        { branch: 'Aska', tagged: 2, untagged: 1, total: 3, taggedPct: 66.7 },
+        { branch: 'Odagaon', tagged: 1, untagged: 1, total: 2, taggedPct: 50 },
+        { branch: 'Hinjilicut', tagged: 0, untagged: 1, total: 1, taggedPct: 0 }
+    ]);
+
+    const empty = computeBranchTaggingSummary([], 0, 1);
+    assert.deepEqual(empty.branches, []);
+    assert.deepEqual(empty.totals, { tagged: 0, untagged: 0, total: 0, taggedPct: 0 });
+});
+

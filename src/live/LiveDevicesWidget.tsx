@@ -19,13 +19,15 @@ import {
 const LIVE_TTL_MS = 60_000;
 const HEARTBEAT_MS = 18_000;
 
+function generateDeviceId(): string {
+  return `dev_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
 function detectDeviceMeta(): {
-  deviceId: string;
   deviceType: 'mobile' | 'tablet' | 'desktop';
   browser: string;
   pageHost: string;
 } {
-  const deviceId = `dev_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
   const ua = navigator.userAgent || '';
   const w = window.innerWidth;
   let deviceType: 'mobile' | 'tablet' | 'desktop' = 'desktop';
@@ -42,7 +44,7 @@ function detectDeviceMeta(): {
   else if (/Firefox\//i.test(ua)) browser = 'Firefox';
 
   const pageHost = (window.location.hostname || 'webpage').slice(0, 120);
-  return { deviceId, deviceType, browser, pageHost };
+  return { deviceType, browser, pageHost };
 }
 
 function formatTime(ms: number): string {
@@ -88,6 +90,7 @@ class LiveDevicesErrorBoundary extends React.Component<
 
 export const LiveDevicesWidget: React.FC = () => {
   const meta = useMemo(() => detectDeviceMeta(), []);
+  const [activeDeviceId, setActiveDeviceId] = useState<string>(() => generateDeviceId());
   const [connected, setConnected] = useState(false);
   const [rawDevices, setRawDevices] = useState<FirestoreLiveDevice[]>([]);
   const [nowTick, setNowTick] = useState(() => Date.now());
@@ -96,7 +99,6 @@ export const LiveDevicesWidget: React.FC = () => {
 
   const roleRef = useRef<'master' | 'branch' | 'guest'>('guest');
   const labelRef = useRef<string>('Login Screen');
-  const registeredRef = useRef(false);
 
   // Pick up any active portal role already logged in before mount
   useEffect(() => {
@@ -112,59 +114,102 @@ export const LiveDevicesWidget: React.FC = () => {
   // Register live device in Firebase Firestore & maintain heartbeat
   useEffect(() => {
     let active = true;
+    let sessionDeviceId = generateDeviceId();
+    let registered = false;
+    let registerPromise: Promise<void> | null = null;
+    let needsPostRegisterSync = false;
 
-    const register = async () => {
-      try {
-        await registerLiveDeviceSession({
-          deviceId: meta.deviceId,
-          role: roleRef.current,
-          branchLabel: labelRef.current,
-          deviceType: meta.deviceType,
-          browser: meta.browser,
-          pageHost: meta.pageHost,
-        });
-        if (active) {
-          registeredRef.current = true;
+    setActiveDeviceId(sessionDeviceId);
+
+    const registerNewSession = async () => {
+      if (!active) return;
+      if (registerPromise) {
+        needsPostRegisterSync = true;
+        return registerPromise;
+      }
+
+      const nextId = generateDeviceId();
+      sessionDeviceId = nextId;
+      registered = false;
+      setActiveDeviceId(nextId);
+
+      const pending = (async () => {
+        try {
+          await registerLiveDeviceSession({
+            deviceId: nextId,
+            role: roleRef.current,
+            branchLabel: labelRef.current,
+            deviceType: meta.deviceType,
+            browser: meta.browser,
+            pageHost: meta.pageHost,
+          });
+          if (!active) {
+            // Component unmounted (e.g. StrictMode first pass) while create was in flight; clean up doc
+            void heartbeatLiveDeviceSession({
+              deviceId: nextId,
+              role: roleRef.current,
+              branchLabel: labelRef.current,
+              status: 'offline',
+            }).catch(() => {});
+            return;
+          }
+          registered = true;
           setConnected(true);
           setErrorMsg(null);
+        } catch {
+          if (active) setConnected(false);
+        } finally {
+          registerPromise = null;
+          if (active && registered && needsPostRegisterSync) {
+            needsPostRegisterSync = false;
+            void sendHeartbeat();
+          }
         }
-      } catch {
-        if (active) setConnected(false);
-      }
+      })();
+
+      registerPromise = pending;
+      return pending;
     };
 
     const sendHeartbeat = async () => {
       if (!active) return;
-      if (!registeredRef.current) {
-        await register();
+      if (registerPromise) {
+        needsPostRegisterSync = true;
         return;
       }
+      if (!registered) {
+        await registerNewSession();
+        return;
+      }
+      const targetId = sessionDeviceId;
       try {
         await heartbeatLiveDeviceSession({
-          deviceId: meta.deviceId,
+          deviceId: targetId,
           role: roleRef.current,
           branchLabel: labelRef.current,
           status: 'online',
         });
         if (active) setConnected(true);
       } catch {
-        // Re-register if doc was closed/missing
-        registeredRef.current = false;
-        await register();
+        // Doc was marked offline or removed — open a fresh session ID instead of overwriting old doc
+        registered = false;
+        await registerNewSession();
       }
     };
 
     const markOffline = () => {
-      if (!registeredRef.current) return;
+      if (!registered) return;
+      const targetId = sessionDeviceId;
+      registered = false;
       void heartbeatLiveDeviceSession({
-        deviceId: meta.deviceId,
+        deviceId: targetId,
         role: roleRef.current,
         branchLabel: labelRef.current,
         status: 'offline',
       }).catch(() => {});
     };
 
-    void register();
+    void registerNewSession();
 
     const hbTimer = window.setInterval(() => {
       if (document.visibilityState === 'hidden') return;
@@ -241,9 +286,9 @@ export const LiveDevicesWidget: React.FC = () => {
       .sort((a, b) => b.lastSeenAtMs - a.lastSeenAtMs);
 
     // Ensure current device is always shown immediately even before first snapshot round-trip
-    if (!fresh.some((d) => d.deviceId === meta.deviceId)) {
+    if (!fresh.some((d) => d.deviceId === activeDeviceId)) {
       fresh.unshift({
-        deviceId: meta.deviceId,
+        deviceId: activeDeviceId,
         role: roleRef.current,
         branchLabel: labelRef.current,
         deviceType: meta.deviceType,
@@ -255,7 +300,7 @@ export const LiveDevicesWidget: React.FC = () => {
       });
     }
     return fresh;
-  }, [rawDevices, nowTick, meta]);
+  }, [rawDevices, nowTick, meta, activeDeviceId]);
 
   const counts = useMemo(() => {
     let master = 0;
@@ -442,7 +487,7 @@ export const LiveDevicesWidget: React.FC = () => {
               </div>
               <div style={{ maxHeight: '220px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 {activeDevices.map((d) => {
-                  const isMe = d.deviceId === meta.deviceId;
+                  const isMe = d.deviceId === activeDeviceId;
                   return (
                     <div
                       key={d.deviceId}

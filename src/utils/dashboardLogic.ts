@@ -1144,3 +1144,99 @@ export function getVisiblePendingColumnIndices(allHeaders: string[]): number[] {
     }
     return indices;
 }
+
+export type TaggingClassification = 'tagged' | 'untagged';
+
+export interface BranchTaggingRow {
+    branch: string;
+    tagged: number;
+    untagged: number;
+    total: number;
+    taggedPct: number;
+}
+
+export interface BranchTaggingSummary {
+    branches: BranchTaggingRow[];
+    totals: {
+        tagged: number;
+        untagged: number;
+        total: number;
+        taggedPct: number;
+    };
+}
+
+export function classifyTaggingStatus(rawValue: unknown): TaggingClassification {
+    const normalized = String(rawValue ?? '').trim().toLowerCase();
+    if (!normalized) return 'untagged';
+    if (normalized === 'tagged') return 'tagged';
+    if (
+        normalized.includes('tagged') &&
+        !normalized.includes('untagged') &&
+        !normalized.includes('not')
+    ) {
+        return 'tagged';
+    }
+    return 'untagged';
+}
+
+export function computeBranchTaggingSummary(
+    rows: string[][],
+    branchIdx: number,
+    tagStatusIdx: number
+): BranchTaggingSummary {
+    const branchMap = new Map<string, { tagged: number; untagged: number }>();
+    let totalTagged = 0;
+    let totalUntagged = 0;
+
+    if (Array.isArray(rows)) {
+        for (const row of rows) {
+            if (!Array.isArray(row)) continue;
+            const rawBranch = branchIdx >= 0 && row[branchIdx] ? String(row[branchIdx]).trim() : '';
+            const branch = rawBranch || 'Unassigned';
+            const rawStatus = tagStatusIdx >= 0 ? row[tagStatusIdx] : '';
+            const classification = classifyTaggingStatus(rawStatus);
+
+            let entry = branchMap.get(branch);
+            if (!entry) {
+                entry = { tagged: 0, untagged: 0 };
+                branchMap.set(branch, entry);
+            }
+
+            if (classification === 'tagged') {
+                entry.tagged += 1;
+                totalTagged += 1;
+            } else {
+                entry.untagged += 1;
+                totalUntagged += 1;
+            }
+        }
+    }
+
+    const branches: BranchTaggingRow[] = Array.from(branchMap.entries())
+        .map(([branch, counts]) => {
+            const total = counts.tagged + counts.untagged;
+            const taggedPct = total > 0 ? Number(((counts.tagged / total) * 100).toFixed(1)) : 0;
+            return {
+                branch,
+                tagged: counts.tagged,
+                untagged: counts.untagged,
+                total,
+                taggedPct
+            };
+        })
+        .sort((a, b) => b.total - a.total || a.branch.localeCompare(b.branch));
+
+    const grandTotal = totalTagged + totalUntagged;
+    const grandTaggedPct = grandTotal > 0 ? Number(((totalTagged / grandTotal) * 100).toFixed(1)) : 0;
+
+    return {
+        branches,
+        totals: {
+            tagged: totalTagged,
+            untagged: totalUntagged,
+            total: grandTotal,
+            taggedPct: grandTaggedPct
+        }
+    };
+}
+

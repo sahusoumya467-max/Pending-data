@@ -3305,6 +3305,192 @@
             .subcat-table tfoot td { padding: 5px 6px; font-size: 0.68rem; }
         }
 
+        /* BRANCH-WISE TAGGING SUMMARY TABLE (ABOVE BRANCH EXPLORER) */
+        .tagging-summary-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+        .tagging-table-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 16px 18px;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        .tagging-card-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            padding-bottom: 11px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+        }
+        .tagging-card-title-group h3 {
+            font-size: 0.96rem;
+            font-weight: 800;
+            color: var(--text-dark);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            line-height: 1.25;
+        }
+        .tagging-card-title-group p {
+            font-size: 0.76rem;
+            color: var(--secondary);
+            margin-top: 3px;
+            font-weight: 500;
+        }
+        .tagging-card-meta {
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: #0f766e;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            align-self: center;
+        }
+        .tagging-table-wrap {
+            max-height: 310px;
+            overflow: auto;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+        .tagging-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.78rem;
+            font-variant-numeric: tabular-nums;
+        }
+        .tagging-table th {
+            background: #f4f7f5;
+            color: #334155;
+            font-weight: 700;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            padding: 8px 10px;
+            text-align: left;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            border-bottom: 1.5px solid var(--border);
+            white-space: nowrap;
+        }
+        .tagging-table th.num,
+        .tagging-table td.num {
+            text-align: right;
+        }
+        .tagging-table td {
+            padding: 7px 10px;
+            border-bottom: 1px solid #edf2f0;
+            color: #1e293b;
+            vertical-align: middle;
+            white-space: nowrap;
+        }
+        .tagging-table tbody tr:hover {
+            background-color: #f4f9f7;
+        }
+        .tagging-table tbody tr.tagging-row-clickable {
+            cursor: pointer;
+        }
+        .tagging-table tfoot td {
+            background: #eef4f2;
+            color: #0f172a;
+            font-weight: 800;
+            border-top: 1.5px solid var(--border);
+            position: sticky;
+            bottom: 0;
+            z-index: 2;
+            padding: 8px 10px;
+        }
+        .tagging-branch-name {
+            font-weight: 700;
+            color: #132522;
+        }
+        .tagging-val-tagged {
+            font-weight: 700;
+            color: #047857;
+        }
+        .tagging-val-untagged {
+            font-weight: 700;
+            color: #b45309;
+        }
+        .tagging-val-total {
+            font-weight: 800;
+            color: #0f172a;
+        }
+        .tagging-pct-cell {
+            min-width: 86px;
+        }
+        .tagging-pct-text {
+            font-weight: 800;
+            color: #0f766e;
+            display: block;
+            line-height: 1.2;
+        }
+        .tagging-pct-track {
+            width: 100%;
+            height: 4px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+        .tagging-pct-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #0f766e, #10b981);
+            border-radius: 999px;
+        }
+
+        /* BRANCH DIALOG RIGHT-SIDE COLUMNS */
+        .dialog-subcat-cell {
+            font-weight: 600;
+            color: #1e293b;
+            min-width: 130px;
+            max-width: 200px;
+            white-space: normal;
+            line-height: 1.35;
+        }
+        .dialog-remarks-cell {
+            font-size: 0.79rem;
+            color: #334155;
+            min-width: 170px;
+            max-width: 280px;
+            white-space: normal;
+            line-height: 1.4;
+        }
+        .dialog-tag-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: 800;
+            font-size: 0.77rem;
+            white-space: nowrap;
+        }
+        .dialog-tag-tagged {
+            color: #047857;
+        }
+        .dialog-tag-untagged {
+            color: #b45309;
+        }
+
+        @media (max-width: 1024px) {
+            .tagging-summary-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        @media (max-width: 768px) {
+            .tagging-table-card { padding: 12px 12px; }
+            .tagging-table { font-size: 0.72rem; }
+            .tagging-table th, .tagging-table td, .tagging-table tfoot td { padding: 6px 7px; }
+        }
+
         /* CLIENT DETAIL VIEW BUTTON & MODAL STYLES */
         .btn-view-client {
             padding: 4px 10px;
@@ -3685,10 +3871,10 @@
         .branch-badge-pill { background: linear-gradient(135deg, #0f766e, #0d9488); color: #fff; padding: 5px 14px; border-radius: 16px; font-size: 0.82rem; font-weight: 800; box-shadow: 0 3px 10px rgba(15, 118, 110, 0.3); }
         .btn-close-dialog { background: #eef3f1; border: none; width: 36px; height: 36px; border-radius: 50%; font-size: 1.1rem; color: #3c4d48; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease; }
         .btn-close-dialog:hover { background: #fee2e2; color: #ef4444; transform: rotate(90deg) scale(1.08); }
-        .dialog-table-container { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; border: 1.5px solid var(--border); border-radius: 14px; background: #ffffff; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.02); }
-        .dialog-data-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-        .dialog-data-table th { background: #f4f7f5; color: #243330; font-weight: 800; padding: 11px 14px; text-align: left; position: sticky; top: 0; border-bottom: 2px solid var(--border); z-index: 10; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.4px; }
-        .dialog-data-table td { padding: 10px 14px; border-bottom: 1px solid #eef2f0; color: #243330; vertical-align: middle; }
+        .dialog-table-container { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; border: 1.5px solid var(--border); border-radius: 14px; background: #ffffff; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.02); }
+        .dialog-data-table { width: 100%; min-width: 960px; border-collapse: collapse; font-size: 0.82rem; }
+        .dialog-data-table th { background: #f4f7f5; color: #243330; font-weight: 800; padding: 11px 12px; text-align: left; position: sticky; top: 0; border-bottom: 2px solid var(--border); z-index: 10; text-transform: uppercase; font-size: 0.73rem; letter-spacing: 0.4px; white-space: nowrap; }
+        .dialog-data-table td { padding: 10px 12px; border-bottom: 1px solid #eef2f0; color: #243330; vertical-align: middle; }
         .dialog-data-table tbody tr:hover { background-color: #f6f8f7; }
         .dialog-quick-bar { display: flex; align-items: center; justify-content: space-between; background: #f4f7f5; padding: 9px 16px; border-radius: 12px; border: 1px solid #d9e2de; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; }
         .compare-stats-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
@@ -3717,10 +3903,16 @@
         }
         body.dark-mode::before, body.dark-mode::after { opacity: 0.1; }
         body.dark-mode header { background: rgba(20, 34, 31, 0.96); border-color: rgba(255, 255, 255, 0.06); }
-        body.dark-mode .table-card, body.dark-mode .floating-window-card { background: var(--card-bg); border-color: rgba(255, 255, 255, 0.06); }
-        body.dark-mode .data-table th, body.dark-mode .data-table tfoot td, body.dark-mode .subcat-table th, body.dark-mode .subcat-table tfoot td, body.dark-mode .dialog-data-table th { background: rgba(13, 21, 20, 0.9); color: #e2e8f0; border-color: var(--border); }
-        body.dark-mode .data-table td, body.dark-mode .subcat-table td, body.dark-mode .dialog-data-table td { color: #cbd5e1; border-color: var(--border); }
-        body.dark-mode .data-table tbody tr:hover, body.dark-mode .dialog-data-table tbody tr:hover { background-color: rgba(255, 255, 255, 0.03); }
+        body.dark-mode .table-card, body.dark-mode .floating-window-card, body.dark-mode .tagging-table-card { background: var(--card-bg); border-color: rgba(255, 255, 255, 0.08); }
+        body.dark-mode .data-table th, body.dark-mode .data-table tfoot td, body.dark-mode .subcat-table th, body.dark-mode .subcat-table tfoot td, body.dark-mode .dialog-data-table th, body.dark-mode .tagging-table th, body.dark-mode .tagging-table tfoot td { background: rgba(13, 21, 20, 0.94); color: #e2e8f0; border-color: var(--border); }
+        body.dark-mode .data-table td, body.dark-mode .subcat-table td, body.dark-mode .dialog-data-table td, body.dark-mode .tagging-table td { color: #cbd5e1; border-color: var(--border); }
+        body.dark-mode .data-table tbody tr:hover, body.dark-mode .dialog-data-table tbody tr:hover, body.dark-mode .tagging-table tbody tr:hover { background-color: rgba(255, 255, 255, 0.04); }
+        body.dark-mode .tagging-branch-name, body.dark-mode .tagging-val-total, body.dark-mode .dialog-subcat-cell { color: #f1f5f9; }
+        body.dark-mode .dialog-remarks-cell { color: #cbd5e1; }
+        body.dark-mode .tagging-val-tagged, body.dark-mode .dialog-tag-tagged { color: #34d399; }
+        body.dark-mode .tagging-val-untagged, body.dark-mode .dialog-tag-untagged { color: #fbbf24; }
+        body.dark-mode .tagging-pct-text, body.dark-mode .tagging-card-meta { color: #5eead4; }
+        body.dark-mode .tagging-pct-track { background: #1e293b; }
         body.dark-mode .filter-input, body.dark-mode .filter-select, body.dark-mode .app-filters-container { background: #14221f; color: #f1f5f9; border-color: var(--border); }
         body.dark-mode h1, body.dark-mode h2, body.dark-mode h3, body.dark-mode h4, body.dark-mode .header-title h1 { color: #f8fafc; -webkit-text-fill-color: #f8fafc; text-shadow: none; }
         body.dark-mode .modal-content, body.dark-mode .main-login-box, body.dark-mode .catalogue-box { background: #14221f; color: #f1f5f9; border-color: var(--border); }
@@ -5616,6 +5808,36 @@
         </div>
     </div>
 
+    <!-- BRANCH-WISE TAGGING SUMMARY TABLE (PENDING CLIENTS) -->
+    <div class="tagging-summary-grid" id="branchTaggingSummarySection">
+        <div class="tagging-table-card">
+            <div class="tagging-card-header">
+                <div class="tagging-card-title-group">
+                    <h3><i class="fa-solid fa-hourglass-half" style="color: #d97706;"></i>Pending Clients — Branch Tagging</h3>
+                    <p>Pending queue clients by branch with tagged, untagged &amp; tagged %</p>
+                </div>
+                <span class="tagging-card-meta" id="pendingTaggingSummaryMeta">Loading...</span>
+            </div>
+            <div class="tagging-table-wrap">
+                <table class="tagging-table">
+                    <thead>
+                        <tr>
+                            <th>Branch Name</th>
+                            <th class="num">Tagged</th>
+                            <th class="num">Untagged</th>
+                            <th class="num">Total</th>
+                            <th class="num">Tagged %</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pendingTaggingTableBody">
+                        <tr><td colspan="5" class="status-msg">Loading pending branch tagging data...</td></tr>
+                    </tbody>
+                    <tfoot id="pendingTaggingTableFoot"></tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
     <!-- INTERACTIVE BRANCHES DIRECTORY SECTION -->
     <div class="table-card mesh-container" id="branchExplorerSection">
         <canvas class="mesh-canvas"></canvas>
@@ -6110,15 +6332,17 @@
             <table class="dialog-data-table">
                 <thead>
                     <tr>
-                        <th style="width: 10%; text-align: center;">View</th>
-                        <th style="width: 22%;">Loan ID</th>
-                        <th style="width: 26%;">Member Name</th>
-                        <th style="width: 22%;">Product Name</th>
-                        <th style="width: 20%;">Group Name</th>
+                        <th>Loan ID</th>
+                        <th>Member Name</th>
+                        <th>Product Name</th>
+                        <th>Group Name</th>
+                        <th>Sub Category</th>
+                        <th>CM Remarks</th>
+                        <th>Tagging Status</th>
                     </tr>
                 </thead>
                 <tbody id="branchDialogTableBody">
-                    <tr><td colspan="5" class="status-msg">Loading branch records...</td></tr>
+                    <tr><td colspan="7" class="status-msg">Loading branch records...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -8501,6 +8725,7 @@
         renderRunningTickerBar();
         populateAppFilters();
         renderTable(filteredRows);
+        renderPendingTaggingSummaryTable();
         renderBranchesMatrixSection();
         renderColorfulBranchButtons();
 
@@ -9492,7 +9717,7 @@
         const countBadge = document.getElementById('branchDialogCountBadge');
         const bodyEl = document.getElementById('branchDialogTableBody');
 
-        titleEl.innerHTML = `<i class="fa-solid fa-building" style="color: #0f766e; margin-right: 8px;"></i>${branchName}`;
+        titleEl.innerHTML = `<i class="fa-solid fa-building" style="color: #0f766e; margin-right: 8px;"></i>${escapeHtml(branchName)}`;
 
         const branchIdx = findColIndex(headers, ['branch name', 'branch', 'location', 'hub', 'office']);
         const loanIdIdx = findColIndex(headers, ['loan id', 'loan_id', 'loan no', 'loan_no', 'app id', 'application id', 'loanid', 'loan', 'id']);
@@ -9501,6 +9726,7 @@
         const groupIdx = findColIndex(headers, ['group name', 'group', 'center', 'group_name', 'center name', 'grp']);
         const subCatIdx = findColIndex(headers, ['sub category', 'sub-category', 'subcategory', 'sub_category', 'reason']);
         const cmRemarksIdx = findColIndex(headers, ['cm remarks', 'cm remark', 'remarks', 'remark', 'credit remarks']);
+        const tagStatusIdx = findColIndex(headers, ['tagging status', 'tagging_status', 'tag status', 'tagging']);
 
         let branchPendingRecords = allRows.filter(r => {
             const b = (branchIdx !== -1 && r[branchIdx]) ? r[branchIdx].trim() : '';
@@ -9516,7 +9742,7 @@
         }
 
         if (branchPendingRecords.length === 0) {
-            bodyEl.innerHTML = `<tr><td colspan="5" class="status-msg">No pending records found for ${escapeHtml(branchName)}.</td></tr>`;
+            bodyEl.innerHTML = `<tr><td colspan="7" class="status-msg">No pending records found for ${escapeHtml(branchName)}.</td></tr>`;
             return;
         }
 
@@ -9525,26 +9751,26 @@
             const name = (nameIdx !== -1 && r[nameIdx]) ? String(r[nameIdx]).trim() : '-';
             const product = (productIdx !== -1 && r[productIdx]) ? String(r[productIdx]).trim() : '-';
             const group = (groupIdx !== -1 && r[groupIdx]) ? String(r[groupIdx]).trim() : '-';
-            const subCat = (subCatIdx !== -1 && r[subCatIdx]) ? String(r[subCatIdx]).trim() : '';
+            const subCat = (subCatIdx !== -1 && r[subCatIdx]) ? String(r[subCatIdx]).trim() : '-';
             const cmRemarks = (cmRemarksIdx !== -1 && r[cmRemarksIdx]) ? String(r[cmRemarksIdx]).trim() : '-';
-
-            const safeLoanId = escapeHtmlAttr(loanId);
-            const safeName = escapeHtmlAttr(name);
-            const safeGroup = escapeHtmlAttr(group);
-            const safeSubCat = escapeHtmlAttr(subCat);
-            const safeRemarks = escapeHtmlAttr(cmRemarks);
+            const rawTagStatus = (tagStatusIdx !== -1 && r[tagStatusIdx]) ? String(r[tagStatusIdx]).trim() : '';
+            const isTagged = classifyTaggingStatus(rawTagStatus) === 'tagged';
+            const tagDisplay = rawTagStatus || (isTagged ? 'Tagged' : 'Untagged');
 
             return `
                 <tr>
-                    <td style="text-align: center;">
-                        <button class="btn-view-client" onclick="openClientDetailDialog('${safeLoanId}', '${safeName}', '${safeGroup}', '${safeSubCat}', '${safeRemarks}')" title="View details for Loan ${safeLoanId}">
-                            <i class="fa-solid fa-eye"></i> View
-                        </button>
+                    <td style="font-weight: 800; color: #065f46; white-space: nowrap;"><i class="fa-solid fa-hashtag" style="font-size: 0.72rem; color: #0d9488;"></i> ${escapeHtml(loanId)}</td>
+                    <td style="font-weight: 700; color: #0f766e;"><i class="fa-solid fa-user" style="font-size: 0.72rem; margin-right: 4px; color: #14b8a6;"></i>${escapeHtml(name)}</td>
+                    <td><span style="background: linear-gradient(135deg, #f4f7f5, #e6f4f1); border: 1px solid #b5d8ce; color: #065f46; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 0.75rem; white-space: nowrap;">${escapeHtml(product)}</span></td>
+                    <td style="font-weight: 600;">${escapeHtml(group)}</td>
+                    <td class="dialog-subcat-cell">${escapeHtml(subCat)}</td>
+                    <td class="dialog-remarks-cell">${escapeHtml(cmRemarks)}</td>
+                    <td>
+                        <span class="dialog-tag-status ${isTagged ? 'dialog-tag-tagged' : 'dialog-tag-untagged'}">
+                            <i class="fa-solid ${isTagged ? 'fa-circle-check' : 'fa-circle-exclamation'}"></i>
+                            ${escapeHtml(tagDisplay)}
+                        </span>
                     </td>
-                    <td style="font-weight: 800; color: #065f46;"><i class="fa-solid fa-hashtag" style="font-size: 0.72rem; color: #0d9488;"></i> ${loanId}</td>
-                    <td style="font-weight: 700; color: #0f766e;"><i class="fa-solid fa-user" style="font-size: 0.72rem; margin-right: 4px; color: #14b8a6;"></i>${name}</td>
-                    <td><span style="background: linear-gradient(135deg, #f4f7f5, #e6f4f1); border: 1px solid #b5d8ce; color: #065f46; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 0.76rem;">${product}</span></td>
-                    <td style="font-weight: 600; color: #243330;">${group}</td>
                 </tr>
             `;
         }).join('');
@@ -9598,6 +9824,137 @@
     function closeBranchDialog() {
         document.getElementById('branchDialogModal').style.display = 'none';
         currentOpenBranchName = "";
+    }
+
+    /* BRANCH-WISE TAGGING SUMMARY CALCULATIONS & TABLE RENDERERS */
+    function classifyTaggingStatus(rawValue) {
+        const normalized = String(rawValue == null ? '' : rawValue).trim().toLowerCase();
+        if (!normalized) return 'untagged';
+        if (normalized === 'tagged') return 'tagged';
+        if (
+            normalized.includes('tagged') &&
+            !normalized.includes('untagged') &&
+            !normalized.includes('not')
+        ) {
+            return 'tagged';
+        }
+        return 'untagged';
+    }
+
+    function computeBranchTaggingSummaryData(rows, headersList) {
+        const branchIdx = findColIndex(headersList, ['branch name', 'branch', 'location', 'hub', 'office']);
+        const tagStatusIdx = findColIndex(headersList, ['tagging status', 'tagging_status', 'tag status', 'tagging']);
+        const branchMap = {};
+        let totalTagged = 0;
+        let totalUntagged = 0;
+
+        (rows || []).forEach(row => {
+            if (!Array.isArray(row)) return;
+            const rawBranch = (branchIdx !== -1 && row[branchIdx]) ? String(row[branchIdx]).trim() : '';
+            const branch = rawBranch || 'Unassigned';
+            const statusVal = tagStatusIdx !== -1 ? row[tagStatusIdx] : '';
+            const cls = classifyTaggingStatus(statusVal);
+
+            if (!branchMap[branch]) {
+                branchMap[branch] = { tagged: 0, untagged: 0 };
+            }
+            if (cls === 'tagged') {
+                branchMap[branch].tagged++;
+                totalTagged++;
+            } else {
+                branchMap[branch].untagged++;
+                totalUntagged++;
+            }
+        });
+
+        const branches = Object.keys(branchMap).map(branch => {
+            const c = branchMap[branch];
+            const total = c.tagged + c.untagged;
+            const taggedPct = total > 0 ? Number(((c.tagged / total) * 100).toFixed(1)) : 0;
+            return {
+                branch,
+                tagged: c.tagged,
+                untagged: c.untagged,
+                total,
+                taggedPct
+            };
+        }).sort((a, b) => b.total - a.total || a.branch.localeCompare(b.branch));
+
+        const grandTotal = totalTagged + totalUntagged;
+        const grandTaggedPct = grandTotal > 0 ? Number(((totalTagged / grandTotal) * 100).toFixed(1)) : 0;
+
+        return {
+            branches,
+            totals: {
+                tagged: totalTagged,
+                untagged: totalUntagged,
+                total: grandTotal,
+                taggedPct: grandTaggedPct
+            }
+        };
+    }
+
+    function renderTaggingTableCard(config) {
+        const bodyEl = document.getElementById(config.bodyId);
+        const footEl = document.getElementById(config.footId);
+        const metaEl = document.getElementById(config.metaId);
+        if (!bodyEl || !footEl) return;
+
+        const summary = computeBranchTaggingSummaryData(config.rows, config.headers);
+        if (metaEl) {
+            metaEl.textContent = `${summary.totals.total.toLocaleString()} ${config.unitLabel} · ${summary.totals.taggedPct.toFixed(1)}% Tagged`;
+        }
+
+        if (summary.branches.length === 0) {
+            bodyEl.innerHTML = `<tr><td colspan="5" class="status-msg">${escapeHtml(config.emptyMessage)}</td></tr>`;
+            footEl.innerHTML = '';
+            return;
+        }
+
+        bodyEl.innerHTML = summary.branches.map(item => {
+            const pctStr = item.taggedPct.toFixed(1) + '%';
+            const barWidth = Math.max(0, Math.min(100, item.taggedPct));
+            const clickAttr = config.openBranchOnClick
+                ? ` class="tagging-row-clickable" onclick="openBranchDialog('${escapeHtmlAttr(item.branch)}')" title="Open pending queue for ${escapeHtmlAttr(item.branch)}"`
+                : '';
+
+            return `
+                <tr${clickAttr}>
+                    <td class="tagging-branch-name">${escapeHtml(item.branch)}</td>
+                    <td class="num tagging-val-tagged">${item.tagged.toLocaleString()}</td>
+                    <td class="num tagging-val-untagged">${item.untagged.toLocaleString()}</td>
+                    <td class="num tagging-val-total">${item.total.toLocaleString()}</td>
+                    <td class="num tagging-pct-cell">
+                        <span class="tagging-pct-text">${pctStr}</span>
+                        <div class="tagging-pct-track"><div class="tagging-pct-fill" style="width: ${barWidth}%;"></div></div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        const totalPctStr = summary.totals.taggedPct.toFixed(1) + '%';
+        footEl.innerHTML = `
+            <tr>
+                <td>Grand Total (${summary.branches.length})</td>
+                <td class="num tagging-val-tagged">${summary.totals.tagged.toLocaleString()}</td>
+                <td class="num tagging-val-untagged">${summary.totals.untagged.toLocaleString()}</td>
+                <td class="num tagging-val-total">${summary.totals.total.toLocaleString()}</td>
+                <td class="num tagging-pct-text">${totalPctStr}</td>
+            </tr>
+        `;
+    }
+
+    function renderPendingTaggingSummaryTable() {
+        renderTaggingTableCard({
+            rows: allRows,
+            headers: headers,
+            bodyId: 'pendingTaggingTableBody',
+            footId: 'pendingTaggingTableFoot',
+            metaId: 'pendingTaggingSummaryMeta',
+            unitLabel: 'Pending',
+            emptyMessage: 'No pending branch tagging records available.',
+            openBranchOnClick: true
+        });
     }
 
     /* SILENT FETCH OF "ALL DATA" SHEET TO POWER REJECTION CALCULATIONS */
@@ -11992,10 +12349,18 @@
         filteredRows = [];
         allRejRows = [];
         filteredRejRows = [];
+        creditAllRows = [];
         const pendingLauncherBadge = document.getElementById('launcherPendingCountBadge');
         if (pendingLauncherBadge) pendingLauncherBadge.textContent = '0 Records';
         const rejLauncherBadge = document.getElementById('launcherRejectionCountBadge');
         if (rejLauncherBadge) rejLauncherBadge.textContent = '0 Records';
+
+        const pendTagBody = document.getElementById('pendingTaggingTableBody');
+        const pendTagFoot = document.getElementById('pendingTaggingTableFoot');
+        const pendTagMeta = document.getElementById('pendingTaggingSummaryMeta');
+        if (pendTagBody) pendTagBody.innerHTML = '<tr><td colspan="5" class="status-msg">Loading pending branch tagging data...</td></tr>';
+        if (pendTagFoot) pendTagFoot.innerHTML = '';
+        if (pendTagMeta) pendTagMeta.textContent = 'Loading...';
         
         document.getElementById('tableBody').innerHTML = '<tr><td class="status-msg">Fetching records from Google Sheet...</td></tr>';
         document.getElementById('rejTableBody').innerHTML = '<tr><td class="status-msg">Fetching rejection records from Google Sheet...</td></tr>';
@@ -12240,30 +12605,63 @@
                 var mods = await Promise.all([import(appUrl), import(fsUrl)]);
                 var fbApp = mods[0].getApps().length > 0 ? mods[0].getApp() : mods[0].initializeApp(cfg);
                 var db = mods[1].getFirestore(fbApp, cfg.firestoreDatabaseId);
+                function nextSessionId() {
+                    return "dev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
+                }
+
                 var docRef = mods[1].doc(db, "live_devices", deviceId);
                 var registered = false;
+                var registerInFlight = null;
+                var pendingSync = false;
 
-                async function registerDoc() {
-                    await mods[1].setDoc(docRef, {
-                        deviceId: deviceId,
-                        role: currentRole,
-                        branchLabel: String(currentLabel || "Login Screen").slice(0, 80),
-                        deviceType: deviceType,
-                        browser: browser,
-                        pageHost: pageHost,
-                        status: "online",
-                        openedAt: mods[1].serverTimestamp(),
-                        lastSeenAt: mods[1].serverTimestamp()
-                    });
-                    registered = true;
-                    connected = true;
-                    renderDevices();
+                async function registerDoc(forceFreshId) {
+                    if (registerInFlight) {
+                        pendingSync = true;
+                        return registerInFlight;
+                    }
+                    if (forceFreshId) {
+                        deviceId = nextSessionId();
+                        docRef = mods[1].doc(db, "live_devices", deviceId);
+                    }
+                    registered = false;
+                    registerInFlight = (async function () {
+                        try {
+                            await mods[1].setDoc(docRef, {
+                                deviceId: deviceId,
+                                role: currentRole,
+                                branchLabel: String(currentLabel || "Login Screen").slice(0, 80),
+                                deviceType: deviceType,
+                                browser: browser,
+                                pageHost: pageHost,
+                                status: "online",
+                                openedAt: mods[1].serverTimestamp(),
+                                lastSeenAt: mods[1].serverTimestamp()
+                            });
+                            registered = true;
+                            connected = true;
+                            renderDevices();
+                        } finally {
+                            registerInFlight = null;
+                            if (registered && pendingSync) {
+                                pendingSync = false;
+                                sendHeartbeat("online").catch(function () {});
+                            }
+                        }
+                    })();
+                    return registerInFlight;
                 }
 
                 async function sendHeartbeat(statusVal) {
-                    if (!registered) {
-                        if (statusVal === "online") await registerDoc();
+                    if (registerInFlight) {
+                        if (statusVal === "online") pendingSync = true;
                         return;
+                    }
+                    if (!registered) {
+                        if (statusVal === "online") await registerDoc(true);
+                        return;
+                    }
+                    if (statusVal === "offline") {
+                        registered = false;
                     }
                     try {
                         await mods[1].updateDoc(docRef, {
@@ -12276,12 +12674,12 @@
                     } catch (e) {
                         if (statusVal === "online") {
                             registered = false;
-                            await registerDoc();
+                            await registerDoc(true);
                         }
                     }
                 }
 
-                await registerDoc();
+                await registerDoc(false);
 
                 var q = mods[1].query(
                     mods[1].collection(db, "live_devices"),
